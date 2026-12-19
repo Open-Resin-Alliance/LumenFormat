@@ -8,7 +8,7 @@ A `.lumen` file is a chunk-based binary container with the directory placed at t
 **end** of the file (like ZIP's central directory). This enables streaming writers to
 append chunks in a single pass without knowing the final layout upfront.
 
-```
+```text
 +-------------------+
 | File Header       |  32 bytes, fixed
 +-------------------+

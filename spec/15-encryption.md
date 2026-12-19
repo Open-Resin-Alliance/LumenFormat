@@ -48,7 +48,7 @@ for the platform it runs on.
 When chunk flags bit 4 (`ENCRYPTED`) is set, each **encrypted unit** in the chunk
 payload is sealed independently:
 
-```
+```rust
 nonce        : [u8; 12]     - Random, unique per unit.
 ciphertext   : [u8; N]      - Encrypted payload bytes.
 tag          : [u8; 16]     - AEAD authentication tag.

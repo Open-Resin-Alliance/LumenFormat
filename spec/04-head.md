@@ -2,7 +2,7 @@
 
 <!-- Part of the LUMEN Format Specification. Section numbers (`§3.1`) are stable anchors across the parts. -->
 
-### 4.1 HEAD - File Header Chunk
+## 4.1 HEAD - File Header Chunk
 
 **Type tag:** `HEAD` (`0x48 0x45 0x41 0x44`). Required. Must be the first chunk.
 

@@ -18,16 +18,16 @@ and each consumer is an adapter over it:
 
 | Piece | Owns |
 |-------|------|
-| [`rust/lumen`](../rust/lumen) - package `lumen-format`, library `lumen` | The container of sections 3 to 9: header, chunk directory and trailer; one codec per chunk type; REE; zstd framing and the trained dictionary; layer hashes; `AUTH` and its AEAD units; the checks of section 11. |
-| [`slicing/`](../slicing) in this repository - the `plugins/lumen` submodule of DragonFruit, compiled into its slicing engine | The mapping from the slicer's own model into `HEAD`, `META` and `LROV`; the streaming sink that feeds layer runs to the crate; the export capture as a `PREV` chunk; the file-type declaration the shell thumbnail providers read. |
+| [`rust/lumen`](https://github.com/Open-Resin-Alliance/LumenFormat/tree/main/rust/lumen) - package `lumen-format`, library `lumen` | The container of sections 3 to 9: header, chunk directory and trailer; one codec per chunk type; REE; zstd framing and the trained dictionary; layer hashes; `AUTH` and its AEAD units; the checks of section 11. |
+| [`slicing/`](https://github.com/Open-Resin-Alliance/LumenFormat/tree/main/slicing) in this repository - the `plugins/lumen` submodule of DragonFruit, compiled into its slicing engine | The mapping from the slicer's own model into `HEAD`, `META` and `LROV`; the streaming sink that feeds layer runs to the crate; the export capture as a `PREV` chunk; the file-type declaration the shell thumbnail providers read. |
 
 The crate is a consumer of this specification, not a substitute for it: where the two
-disagree the specification wins, and [`test-vectors/`](../test-vectors) settles the
+disagree the specification wins, and [`test-vectors/`](https://github.com/Open-Resin-Alliance/LumenFormat/tree/main/test-vectors) settles the
 argument.
 
 ### B.2 The crate
 
-```
+```text
 rust/lumen/src/
   container.rs   file header, chunk directory, trailer
   chunkio.rs     chunk framing, compression and sealing as they are written
@@ -52,7 +52,7 @@ is the documented exception (§9.4): it draws its keys and nonces from the OS CS
 
 ### B.3 The DragonFruit adapter
 
-```
+```text
 plugins/lumen/
   pluginDefinition.ts          the plugin's declaration: format, settings, scene payload
   outputFileTypes.json         extension, media type, UTI, and where the preview lives
@@ -124,7 +124,7 @@ encryption, not a signature.
 
 ### B.6 Conformance
 
-[`test-vectors/`](../test-vectors) and the crate's `validate` are what the plugin is
+[`test-vectors/`](https://github.com/Open-Resin-Alliance/LumenFormat/tree/main/test-vectors) and the crate's `validate` are what the plugin is
 written against, at two levels: `Loose` for printing, where structurally valid files are
 accepted and unknown chunks and fields are skipped, and `Strict` for verification, where
 every check in §11 runs and the first failure is reported in the specification's own

@@ -22,7 +22,7 @@ cargo run --example make_test_file -- /tmp/lumen
 
 Single-sector, 100 layers, 1920×1080, no encryption (illustrative estimates):
 
-```
+```text
 Offset    Size    Content
 ------    ----    -------
 0         32      File header: LUMN, v1, dir_offset=<end>, chunk_count=9, flags=0x00
@@ -133,7 +133,7 @@ layer table entries that name it, and any number of them may name one
 the range - no field in the payload says where it starts or ends - so a slicer that
 adjusts 500 layers with one delta writes one chunk and points 500 entries at it. A
 slicer that gives every pair a chunk of its own is equally conforming, which is what
-[`lrov-per-pair`](../test-vectors/README.md) pins. The numbers in that table's first column
+[`lrov-per-pair`](https://github.com/Open-Resin-Alliance/LumenFormat/blob/main/test-vectors/README.md) pins. The numbers in that table's first column
 are chunk directory indices, and they are the same numbers the layer table below carries in
 `first_lrov`: chunk 2 sits at directory index 2, so the file's first three chunks are
 `HEAD`, `META` and `LROV`.
