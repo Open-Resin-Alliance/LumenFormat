@@ -16,6 +16,9 @@ META's field names:
 {
   "normal_exposure_ms": 2800,
   "lift_slow_distance_um": 6000,
+  "tilt_down_speed_deg_min": 250,
+  "tilt_up_speed_deg_min": 400,
+  "tilt_amount_pct": 80,
   "wait_time_before_cure_ms": 500
 }
 ```
@@ -34,15 +37,25 @@ chose beyond the directory indices themselves.
   value the pair resolves without it: the object is a sparse delta, never a replacement
   set, and there is no array of entries and no fold rule - a pair has one override set or
   none, so nothing has to decide between two of them.
-- Any field META carries a value for may appear, with META's names and units: integer
-  milliseconds for durations, micrometers for lengths, micrometers per minute for speeds.
-  The layer counts may appear too, and they do not move the ramp: the blend uses the counts
-  the pair's sector resolves before any override, so an override of `bottom_layer_count` sets
-  that field's value for the pairs it is applied to and leaves the ranges where they were
+- Any *timing* field META carries a value for may appear, with META's names and units: integer
+  milliseconds for durations, micrometers for lengths, micrometers per minute for Z-axis
+  speeds, degrees per minute for vat tilt speeds and whole-number percent for tilt amounts.
+  File-level fields such as `smart_kinematics` and `printer.uses_tilting_vat` are not timing
+  fields and are not read from an `LROV` payload. The layer counts may appear too, and they do
+  not move the ramp: the blend uses the counts the pair's sector resolves before any override,
+  so an override of `bottom_layer_count` sets that field's value for the pairs it is applied
+  to and leaves the ranges where they were
   ([§8](14-layer-timing.md#8-per-layer-settings-model)).
 - Overrides are applied after the sector's bottom/transition blending
   ([§8](14-layer-timing.md#8-per-layer-settings-model)), so a field an `LROV` chunk carries
   is the value the layer is printed with, whatever range it falls in.
+- **Area-fill-dependent settings** are encoder-side: the format carries no per-layer area
+  value and no area-fill trigger rule. A slicer that varies settings with a layer's exposed
+  area computes which `(layer, sector)` pairs are affected and writes their values as `LROV`
+  chunks - one shared chunk for a run of pairs with the same values, or one chunk per pair.
+  A reader applies the chunk each entry names and never recomputes area fill; this keeps
+  every layer's effective settings explicit in the file and is the LUMEN equivalent of a
+  per-layer-settings mode.
 
 **Reader support: REQUIRED.** Writing the chunk is the encoder's choice - a slicer may write
 per-layer settings or leave them out, and a file that needs no overrides is complete without

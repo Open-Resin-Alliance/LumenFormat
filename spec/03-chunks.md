@@ -11,7 +11,7 @@ the file's capabilities at a glance; detailed binary layouts follow.
 | Tag | Name | Required | Reader support | Encrypted | Purpose |
 |-----|------|----------|----------------|-----------|---------|
 | `HEAD` | Header | Yes | Required | No | Display dimensions, layer count, encoder identity |
-| `META` | Metadata | Yes | Required | Yes | Print parameters as JSON (exposure, lift, motion) |
+| `META` | Metadata | Yes | Required | Yes | Print parameters as JSON (exposure, lift, vat tilt, waits, motion) |
 | `PROF` | Print Profile | No | Optional | Yes | Named, versioned, reusable profile for Odyssey import |
 | `AUTH` | Authentication | No | Required when the file is encrypted | No | Encryption metadata, key wrapping, machine binding |
 | `LROV` | Layer Override | No | **Required** - refuse a file you cannot honor ([§4.5](08-print-control.md#45-lrov---layer-override-chunk)) | Yes | Timing overrides for one `(layer, sector)` pair |

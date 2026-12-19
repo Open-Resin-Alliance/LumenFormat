@@ -16,11 +16,16 @@ blended over the ranges its own sector supplies.
    bottom-prefixed values verbatim. For a layer `i` in the transition range
    `bottom_layer_count .. bottom_layer_count+transition_layer_count-1`, let
 
-   ```
-   N = transition_layer_count + 1
-   k = i - bottom_layer_count + 1        (1 <= k <= transition_layer_count)
-   value = round((bottom_value × (N − k) + normal_value × k) / N)
-   ```
+   $$
+   \begin{aligned}
+   N &= \text{transition\_layer\_count} + 1 \\
+   k &= i - \text{bottom\_layer\_count} + 1
+        \qquad (1 \le k \le \text{transition\_layer\_count}) \\
+   \text{value} &= \operatorname{round}\!\left(
+     \frac{\text{bottom\_value}\cdot(N - k) + \text{normal\_value}\cdot k}{N}
+   \right)
+   \end{aligned}
+   $$
 
    and set each **interpolatable** value to the result. The arithmetic is exact integer
    arithmetic end to end and `round` rounds half away from zero: a remainder of exactly
@@ -40,10 +45,11 @@ blended over the ranges its own sector supplies.
    ([§4.2](05-meta.md#42-meta---metadata-chunk)). A reader MUST NOT resolve
    the ranges once from META and apply them to every sector.
 
-   Interpolatable values are exposure times, lift/retract distances and speeds, and wait
-   times. A `bottom_*` value that is absent equals its normal counterpart, which makes
-   that field's interpolation a no-op - an absence is never read as zero, because a zero
-   `bottom_lift_slow_distance_um` is a burn-in layer with no peel, a different print from
+   Interpolatable values are exposure times, lift/retract distances and speeds, vat tilt
+   speeds and amounts, and wait times. A `bottom_*` value of an interpolatable field that is
+   absent equals its normal counterpart, which makes that field's interpolation a no-op - an
+   absence is never read as zero, because a zero `bottom_lift_slow_distance_um` is a burn-in
+   layer with no peel, a different print from
    one that lifts like the rest of them ([§4.2](05-meta.md#42-meta---metadata-chunk)
    step 4). The values that do **not** interpolate are PWM and
    the layer counts: `light_pwm`/`bottom_light_pwm` switch to the normal value at the

@@ -2,7 +2,7 @@
 
 <!-- Part of the LUMEN Format Specification. Section numbers (`§3.1`) are stable anchors across the parts. -->
 
-### 4.3 PROF - Print Profile Chunk
+## 4.3 PROF - Print Profile Chunk
 
 **Type tag:** `PROF` (`0x50 0x52 0x4F 0x46`). Optional.
 
@@ -18,8 +18,8 @@ When a LUMEN-capable printer receives a file with a `PROF` chunk, it may:
 - Import the PROF profile into its local profile store for future use.
 - Apply a printer-side override profile instead of either.
 
-A file carries at most one `PROF` chunk; if more than one is present, readers use the
-first.
+A file carries at most one `PROF` chunk; a second `PROF` chunk is invalid and is rejected
+under `presence.prof` ([§11](17-validation.md#11-reader-validation-requirements)).
 
 **PROF JSON schema:**
 
@@ -53,6 +53,7 @@ first.
   "printer": {
     "name": "Ares 12K",
     "manufacturer": "Open Resin Alliance",
+    "uses_tilting_vat": false,
     "display_width_px": 11520,
     "display_height_px": 6480,
     "pixel_size_um": 19,
@@ -79,6 +80,14 @@ first.
     "lift_fast_speed_um_min": 180000,
     "retract_slow_distance_um": 3000,
     "retract_slow_speed_um_min": 180000,
+
+    // Vat tilting (optional; same fields and units as META)
+    "tilt_down_speed_deg_min": 300,
+    "tilt_up_speed_deg_min": 600,
+    "tilt_amount_pct": 100,
+    "bottom_tilt_down_speed_deg_min": 150,
+    "bottom_tilt_up_speed_deg_min": 300,
+    "bottom_tilt_amount_pct": 100,
 
     "bottom_lift_slow_distance_um": 6000,
     "bottom_lift_slow_speed_um_min": 50000,
@@ -158,5 +167,7 @@ first.
 - When both META and PROF are present, META is authoritative for this print job.
   PROF is the reusable template that MAY have been used to produce META, but
   META may diverge (e.g., if the user tweaked exposure for this specific print).
+- `smart_kinematics` is a META-level, file-wide opt-in and is not part of `PROF.settings`.
+  `PROF.printer.uses_tilting_vat` describes the mechanism of the printer the profile targets.
 - `extra` carries vendor-specific profile metadata (e.g., DragonFruit's internal
   profile store serialization format).

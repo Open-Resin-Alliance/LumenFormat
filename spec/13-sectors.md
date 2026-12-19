@@ -33,7 +33,7 @@ Use cases:
 **Print sequence within a layer.** A layer that carries more than one sector is exposed
 one sector at a time, in ascending `sector_id`, and each sector performs its own resolved
 cure-and-move cycle: it exposes its mask for its own exposure time, at its own PWM, and then
-runs its own lift, retract and pause profile from
+runs its own lift, retract, vat-tilt (when requested) and pause profile from
 [§8](14-layer-timing.md#8-per-layer-settings-model) before the next sector begins. The
 platform returns to the same layer height for each of them - the layer's Z is one fact, its
 exposures are several - so a two-resin layer is two complete cycles at one Z, not two layers.
