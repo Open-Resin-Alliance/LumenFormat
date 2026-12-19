@@ -13,8 +13,8 @@
 //!    layer - are recomputed from this crate's own parse of the same files.
 //! 3. **The layer pipeline agrees with the corpus' resolved timing.** For every
 //!    valid vector and every sampled `(layer, sector)` point its manifest entry
-//!    records, [`LumenFile::timing_for`] reproduces all sixteen numbers the
-//!    manifest pins: the `META` base values, the sector substitutions, the bottom
+//!    records, [`LumenFile::timing_for`] reproduces every value the manifest
+//!    pins: the `META` base values, the sector substitutions, the bottom
 //!    and transition blending, the `(layer, sector)`'s own `LROV` payload, and
 //!    the absent-field defaults of section 4.2. Those expectations were written
 //!    by the corpus generator, not by this crate.
@@ -96,6 +96,9 @@ struct ResolvedTimingPoint {
     wait_time_before_cure_ms: u32,
     wait_time_after_cure_ms: u32,
     wait_time_after_lift_ms: u32,
+    tilt_down_speed_deg_min: u32,
+    tilt_up_speed_deg_min: u32,
+    tilt_amount_pct: u32,
 }
 
 /// One `LAYR` chunk as the corpus' encoder planned it and wrote it.
@@ -760,6 +763,21 @@ fn resolved_timing_matches_the_manifest() {
                     point.wait_time_after_lift_ms,
                     resolved.wait_time_after_lift_ms,
                 ),
+                (
+                    "tilt_down_speed_deg_min",
+                    point.tilt_down_speed_deg_min,
+                    resolved.tilt_down_speed_deg_min,
+                ),
+                (
+                    "tilt_up_speed_deg_min",
+                    point.tilt_up_speed_deg_min,
+                    resolved.tilt_up_speed_deg_min,
+                ),
+                (
+                    "tilt_amount_pct",
+                    point.tilt_amount_pct,
+                    resolved.tilt_amount_pct,
+                ),
             ];
             for (field, expected, actual) in fields {
                 assert_eq!(
@@ -851,6 +869,9 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("presence.auth", Check::PresenceAuth),
         ("presence.zdic", Check::PresenceZdic),
         ("presence.ltbl", Check::PresenceLtbl),
+        ("presence.prof", Check::PresenceProf),
+        ("presence.lhas", Check::PresenceLhas),
+        ("presence.voxl", Check::PresenceVoxl),
         ("auth.cipher_known", Check::AuthCipherKnown),
         ("crypt.mode_empty", Check::CryptModeEmpty),
         ("crypt.password_section_len", Check::CryptPasswordSectionLen),
@@ -861,6 +882,11 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("crypt.unit_index_binding", Check::CryptUnitIndexBinding),
         ("meta.time_integer", Check::MetaTimeInteger),
         ("pwm.range", Check::PwmRange),
+        ("tilt.amount_range", Check::TiltAmountRange),
+        ("tilt.speed_integer", Check::TiltSpeedInteger),
+        ("tilt.capability_flag", Check::TiltCapabilityFlag),
+        ("printer.tilt_flag", Check::PrinterTiltFlag),
+        ("meta.smart_kinematics", Check::MetaSmartKinematics),
         ("meta.sectors_shape", Check::MetaSectorsShape),
         ("meta.sector_material_index", Check::MetaSectorMaterialIndex),
         ("prof.profile_type", Check::ProfProfileType),
@@ -881,6 +907,8 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("extd.ext_type", Check::ExtdExtType),
         ("extd.flags", Check::ExtdFlags),
         ("extd.critical", Check::ExtdCritical),
+        ("extd.tilt_marker", Check::ExtdTiltMarker),
+        ("extd.tilt_presence", Check::ExtdTiltPresence),
         ("ltbl.version", Check::LtblVersion),
         ("ltbl.layer_count", Check::LtblLayerCount),
         ("ltbl.entry_size", Check::LtblEntrySize),

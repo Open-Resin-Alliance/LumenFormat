@@ -46,6 +46,12 @@ pub enum Check {
     PresenceLtbl,
     /// `LAYR` is missing.
     PresenceLayr,
+    /// More than one `PROF` chunk is present.
+    PresenceProf,
+    /// More than one `LHAS` chunk is present.
+    PresenceLhas,
+    /// More than one `VOXL` chunk is present.
+    PresenceVoxl,
     /// The `ENCRYPTED` flag is set but `AUTH` is absent, or vice versa.
     PresenceAuth,
     /// Exactly one `ZDIC` is required (or forbidden) by the `LAYR` frames.
@@ -103,6 +109,17 @@ pub enum Check {
     /// A `light_pwm` or `bottom_light_pwm` is outside `0..=255`, in any payload
     /// that carries one (section 4.2).
     PwmRange,
+    /// A tilt amount is outside the integer range `0..=100`.
+    TiltAmountRange,
+    /// A tilt speed is not a non-negative JSON integer.
+    TiltSpeedInteger,
+    /// Tilt fields are non-zero without `META.printer.uses_tilting_vat = true`.
+    TiltCapabilityFlag,
+    /// A printer's `uses_tilting_vat` is not a boolean, or a profile requests tilt
+    /// without declaring a tilting-vat printer.
+    PrinterTiltFlag,
+    /// `META.smart_kinematics` is present but not a boolean.
+    MetaSmartKinematics,
 
     // -- group: prof (section 4.3) -----------------------------------------
     /// `profile_type` is not one of `material`, `printer`, `combined`.
@@ -150,6 +167,10 @@ pub enum Check {
     ExtdFlags,
     /// An unimplemented extension carries `critical = 1`.
     ExtdCritical,
+    /// A `TILT` marker has the wrong shape, or more than one is present.
+    ExtdTiltMarker,
+    /// A `TILT` marker is present exactly when some layer performs a tilt cycle.
+    ExtdTiltPresence,
 
     // -- group: ltbl (section 4.7) -----------------------------------------
     /// `table_version` is not recognized.
@@ -312,6 +333,9 @@ impl Check {
             PresenceMeta => "presence.meta",
             PresenceLtbl => "presence.ltbl",
             PresenceLayr => "presence.layr",
+            PresenceProf => "presence.prof",
+            PresenceLhas => "presence.lhas",
+            PresenceVoxl => "presence.voxl",
             PresenceAuth => "presence.auth",
             PresenceZdic => "presence.zdic",
             HeadVersion => "head.version",
@@ -336,6 +360,11 @@ impl Check {
             MetaCureCurve => "meta.cure_curve",
             MetaTemperatureRange => "meta.temperature_range",
             PwmRange => "pwm.range",
+            TiltAmountRange => "tilt.amount_range",
+            TiltSpeedInteger => "tilt.speed_integer",
+            TiltCapabilityFlag => "tilt.capability_flag",
+            PrinterTiltFlag => "printer.tilt_flag",
+            MetaSmartKinematics => "meta.smart_kinematics",
             ProfProfileType => "prof.profile_type",
             ProfProfileIdentity => "prof.profile_identity",
             ProfSettingsTimeInteger => "prof.settings_time_integer",
@@ -354,6 +383,8 @@ impl Check {
             ExtdExtType => "extd.ext_type",
             ExtdFlags => "extd.flags",
             ExtdCritical => "extd.critical",
+            ExtdTiltMarker => "extd.tilt_marker",
+            ExtdTiltPresence => "extd.tilt_presence",
             LtblVersion => "ltbl.version",
             LtblLayerCount => "ltbl.layer_count",
             LtblEntrySize => "ltbl.entry_size",

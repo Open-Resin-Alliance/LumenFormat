@@ -20,6 +20,8 @@ pub const VENDOR_ID_SHIFT: u32 = 8;
 pub const VENDOR_ID_MASK: u32 = 0xFFFF << VENDOR_ID_SHIFT;
 /// `vendor_id` `0x0000` marks an ORA standard extension.
 pub const VENDOR_ID_ORA: u16 = 0x0000;
+/// The ORA-standard type code for the critical vat-tilt marker.
+pub const TILT_TYPE: [u8; 4] = *b"TILT";
 /// The `critical` bit: an unimplemented critical extension makes a file unprintable.
 pub const CRITICAL_BIT: u32 = 1 << 24;
 /// Reserved flag bits: 0-3, 5-7 and 25-31.
@@ -96,19 +98,39 @@ impl Extension {
         String::from_utf8_lossy(&self.ext_type).into_owned()
     }
 
+    /// Whether this extension is the ORA-standard `TILT` marker.
+    pub fn is_tilt_marker(&self) -> bool {
+        self.vendor_id == VENDOR_ID_ORA && self.ext_type == TILT_TYPE
+    }
+
     /// Whether this crate implements the extension.
     ///
-    /// It implements none: an extension's payload is vendor-defined and is
-    /// copied through, never interpreted (section 4.12). A downstream reader
-    /// that does implement one overrides this.
+    /// It implements only the ORA-standard `TILT` marker, whose semantics are
+    /// deliberately empty. Every other extension is vendor-defined and copied
+    /// through, never interpreted (section 4.12). A downstream reader that
+    /// implements another extension overrides this.
     pub fn is_implemented(&self) -> bool {
-        false
+        self.is_tilt_marker()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tilt_marker_is_the_only_implemented_extension() {
+        let flags = (u32::from(VENDOR_ID_ORA) << VENDOR_ID_SHIFT) | CRITICAL_BIT;
+        let payload = [1u32.to_le_bytes(), TILT_TYPE].concat();
+        let tilt = Extension::parse(&payload, flags).unwrap();
+        assert!(tilt.is_tilt_marker());
+        assert!(tilt.is_implemented());
+
+        let vendor_tilt =
+            Extension::parse(&payload, (0x1234u32 << VENDOR_ID_SHIFT) | CRITICAL_BIT).unwrap();
+        assert!(!vendor_tilt.is_tilt_marker());
+        assert!(!vendor_tilt.is_implemented());
+    }
 
     #[test]
     fn extension_flags_round_trip() {

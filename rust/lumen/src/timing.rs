@@ -35,6 +35,12 @@ pub struct Resolved {
     pub retract_slow_distance_um: u32,
     /// Retract, slow segment speed.
     pub retract_slow_speed_um_min: u32,
+    /// Vat tilt down speed in whole degrees per minute.
+    pub tilt_down_speed_deg_min: u32,
+    /// Vat tilt up return speed in whole degrees per minute.
+    pub tilt_up_speed_deg_min: u32,
+    /// Vat tilt travel as a whole-number percent of the maximum, `0..=100`.
+    pub tilt_amount_pct: u32,
     /// Pause before curing, in milliseconds.
     pub wait_time_before_cure_ms: u32,
     /// Pause after curing, in milliseconds.
@@ -53,6 +59,18 @@ pub struct Resolved {
     pub is_bottom: bool,
     /// Whether this layer is in the interpolated transition range.
     pub is_transition: bool,
+}
+
+impl Resolved {
+    /// Whether this layer's resolved timing performs a vat tilt cycle.
+    ///
+    /// The cycle is active only when tilt travel and both direction speeds are
+    /// non-zero (section 4.2); a partial set is no cycle.
+    pub fn performs_tilt_cycle(&self) -> bool {
+        self.tilt_amount_pct != 0
+            && self.tilt_down_speed_deg_min != 0
+            && self.tilt_up_speed_deg_min != 0
+    }
 }
 
 /// [`field_pair`] for a field named in both its normal and its `bottom_` form.
@@ -167,6 +185,21 @@ pub fn resolve(
         bottom_retract_slow_speed_um_min,
         0
     );
+    let tilt_down_speed = pair!(
+        timing,
+        sect,
+        tilt_down_speed_deg_min,
+        bottom_tilt_down_speed_deg_min,
+        0
+    );
+    let tilt_up_speed = pair!(
+        timing,
+        sect,
+        tilt_up_speed_deg_min,
+        bottom_tilt_up_speed_deg_min,
+        0
+    );
+    let tilt_amount = pair!(timing, sect, tilt_amount_pct, bottom_tilt_amount_pct, 0);
     let wait_before_cure = pair!(
         timing,
         sect,
@@ -220,6 +253,9 @@ pub fn resolve(
         retract_fast_speed_um_min: blend_u32(retract_fast_speed, stage),
         retract_slow_distance_um: blend_u32(retract_slow_distance, stage),
         retract_slow_speed_um_min: blend_u32(retract_slow_speed, stage),
+        tilt_down_speed_deg_min: blend_u32(tilt_down_speed, stage),
+        tilt_up_speed_deg_min: blend_u32(tilt_up_speed, stage),
+        tilt_amount_pct: blend_u32(tilt_amount, stage),
         wait_time_before_cure_ms: blend_u32(wait_before_cure, stage),
         wait_time_after_cure_ms: blend_u32(wait_after_cure, stage),
         wait_time_after_lift_ms: blend_u32(wait_after_lift, stage),
@@ -419,6 +455,21 @@ fn fold_entry(resolved: &mut Resolved, over: &Timing) {
         .or(over.bottom_retract_slow_speed_um_min)
     {
         resolved.retract_slow_speed_um_min = value;
+    }
+    if let Some(value) = over
+        .tilt_down_speed_deg_min
+        .or(over.bottom_tilt_down_speed_deg_min)
+    {
+        resolved.tilt_down_speed_deg_min = value;
+    }
+    if let Some(value) = over
+        .tilt_up_speed_deg_min
+        .or(over.bottom_tilt_up_speed_deg_min)
+    {
+        resolved.tilt_up_speed_deg_min = value;
+    }
+    if let Some(value) = over.tilt_amount_pct.or(over.bottom_tilt_amount_pct) {
+        resolved.tilt_amount_pct = value;
     }
     if let Some(value) = over
         .wait_time_before_cure_ms

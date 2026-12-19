@@ -80,6 +80,16 @@ pub struct Timing {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub retract_slow_speed_um_min: Option<u32>,
 
+    /// Vat tilt down speed in whole degrees per minute (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tilt_down_speed_deg_min: Option<u32>,
+    /// Vat tilt up return speed in whole degrees per minute (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tilt_up_speed_deg_min: Option<u32>,
+    /// Vat tilt travel as a whole-number percent of the maximum, `0..=100` (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tilt_amount_pct: Option<u32>,
+
     /// Bottom-layer lift, slow segment distance.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub bottom_lift_slow_distance_um: Option<u32>,
@@ -104,6 +114,16 @@ pub struct Timing {
     /// Bottom-layer retract, slow segment speed.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub bottom_retract_slow_speed_um_min: Option<u32>,
+
+    /// Bottom-layer vat tilt down speed (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub bottom_tilt_down_speed_deg_min: Option<u32>,
+    /// Bottom-layer vat tilt return speed (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub bottom_tilt_up_speed_deg_min: Option<u32>,
+    /// Bottom-layer vat tilt travel percentage (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub bottom_tilt_amount_pct: Option<u32>,
 
     /// Pause before curing, in milliseconds.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -172,6 +192,9 @@ impl Timing {
             "retract_fast_speed_um_min",
             "retract_slow_distance_um",
             "retract_slow_speed_um_min",
+            "tilt_down_speed_deg_min",
+            "tilt_up_speed_deg_min",
+            "tilt_amount_pct",
             "bottom_lift_slow_distance_um",
             "bottom_lift_slow_speed_um_min",
             "bottom_lift_fast_distance_um",
@@ -180,6 +203,9 @@ impl Timing {
             "bottom_retract_fast_speed_um_min",
             "bottom_retract_slow_distance_um",
             "bottom_retract_slow_speed_um_min",
+            "bottom_tilt_down_speed_deg_min",
+            "bottom_tilt_up_speed_deg_min",
+            "bottom_tilt_amount_pct",
             "wait_time_before_cure_ms",
             "wait_time_after_cure_ms",
             "wait_time_after_lift_ms",
@@ -263,6 +289,9 @@ pub struct Printer {
     /// Serial number.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub serial: Option<String>,
+    /// Whether the printer's peel mechanism tilts the vat (v1.1, default false).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub uses_tilting_vat: Option<bool>,
     /// Display width in pixels.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub display_width_px: Option<u32>,
@@ -406,6 +435,9 @@ pub struct Meta {
     /// Printer identity.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub printer: Option<Printer>,
+    /// File-wide opt-in for closed-loop sensor adaptation (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub smart_kinematics: Option<bool>,
     /// Anti-aliasing settings, informational.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub anti_aliasing: Option<AntiAliasing>,

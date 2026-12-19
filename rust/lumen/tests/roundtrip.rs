@@ -564,6 +564,79 @@ fn extensions_and_embedded_scene_round_trip() {
 }
 
 #[test]
+fn tilting_vat_encoder_emits_the_critical_tilt_marker() {
+    let mut tilting = meta();
+    tilting.printer = Some(lumen::json::Printer {
+        uses_tilting_vat: Some(true),
+        ..Default::default()
+    });
+    tilting.smart_kinematics = Some(true);
+    tilting.timing.tilt_down_speed_deg_min = Some(300);
+    tilting.timing.tilt_up_speed_deg_min = Some(600);
+    tilting.timing.tilt_amount_pct = Some(100);
+    tilting.timing.bottom_tilt_down_speed_deg_min = Some(150);
+    tilting.timing.bottom_tilt_up_speed_deg_min = Some(300);
+    tilting.timing.bottom_tilt_amount_pct = Some(50);
+
+    let mut encoder = Encoder::new(head(2), tilting);
+    encoder.push_layer(&vec![255u8; PIXELS]).expect("a layer");
+    encoder.push_layer(&vec![255u8; PIXELS]).expect("a layer");
+    let bytes = encoder.finish().expect("a writable file");
+    validate::validate(&bytes, Level::Strict).expect("a tilt file is valid");
+
+    let file = LumenFile::open(&bytes, Level::Strict).expect("a tilt file opens");
+    let markers: Vec<&Extension> = file
+        .extensions()
+        .iter()
+        .filter(|extension| extension.is_tilt_marker())
+        .collect();
+    assert_eq!(markers.len(), 1, "one TILT marker is emitted");
+    assert!(markers[0].critical);
+    assert_eq!(markers[0].ext_version, 1);
+    assert!(markers[0].data.is_empty());
+    assert!(!markers[0].encrypted);
+
+    assert_eq!(file.meta().smart_kinematics, Some(true));
+    let bottom = file.timing_for(0, 0).expect("bottom timing");
+    assert!(bottom.performs_tilt_cycle());
+    assert_eq!(bottom.tilt_down_speed_deg_min, 150);
+    assert_eq!(bottom.tilt_amount_pct, 50);
+
+    // An LROV override that alone activates tilt also requires the marker.
+    let mut idle = meta();
+    idle.printer = Some(lumen::json::Printer {
+        uses_tilting_vat: Some(true),
+        ..Default::default()
+    });
+    idle.timing.tilt_down_speed_deg_min = Some(300);
+    idle.timing.tilt_up_speed_deg_min = Some(600);
+    idle.timing.tilt_amount_pct = Some(0);
+    let mut encoder = Encoder::new(head(1), idle);
+    encoder.push_layer(&vec![255u8; PIXELS]).expect("a layer");
+    encoder
+        .set_overrides(vec![Override {
+            layer: 0,
+            sector_id: 0,
+            timing: Timing {
+                tilt_amount_pct: Some(100),
+                ..Timing::default()
+            },
+        }])
+        .expect("one override");
+    let bytes = encoder.finish().expect("a writable file");
+    validate::validate(&bytes, Level::Strict).expect("an override tilt file is valid");
+    let file = LumenFile::open(&bytes, Level::Strict).expect("an override tilt file opens");
+    assert_eq!(
+        file.extensions()
+            .iter()
+            .filter(|extension| extension.is_tilt_marker())
+            .count(),
+        1
+    );
+    assert!(file.timing_for(0, 0).expect("timing").performs_tilt_cycle());
+}
+
+#[test]
 fn the_encoder_refuses_a_malformed_sector_table() {
     // META's own shape rules, enforced where the file is assembled, so the
     // encoder cannot write something its validator would reject.
