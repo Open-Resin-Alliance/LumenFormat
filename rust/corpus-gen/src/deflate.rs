@@ -489,14 +489,14 @@ impl Trees {
 
     /// `init_block`: start a new block.
     fn init_block(&mut self) {
-        for n in 0..L_CODES {
-            self.dyn_ltree[n].freq = 0;
+        for node in self.dyn_ltree.iter_mut().take(L_CODES) {
+            node.freq = 0;
         }
-        for n in 0..D_CODES {
-            self.dyn_dtree[n].freq = 0;
+        for node in self.dyn_dtree.iter_mut().take(D_CODES) {
+            node.freq = 0;
         }
-        for n in 0..BL_CODES {
-            self.bl_tree[n].freq = 0;
+        for node in self.bl_tree.iter_mut().take(BL_CODES) {
+            node.freq = 0;
         }
         self.dyn_ltree[END_BLOCK].freq = 1;
         self.opt_len = 0;
