@@ -191,8 +191,8 @@ What replaced them is named in the tables below.
 
 | Check | Requirement |
 |-------|-------------|
-| `ree.planes` *(strict)* | Significance planes ([§5.3.1](11-layer-encoding.md#531-significance-planes)): a stream's four plane lengths describe planes that are prefix-closed - a non-empty plane may not follow an empty one. |
-| `ree.data_size`, `ree.no_trailing_bytes` | A slice's stored bytes and its `data_size` agree: the stream at `data_offset` consumes exactly `data_size` bytes with nothing left over (including no unconsumed plane bytes), and a slice with `data_size == 0` carries no stream at all - it is an all-black `(layer, sector)` ([§5.7](11-layer-encoding.md#57-canonical-encoding)). |
+| `ree.planes` *(strict)* | Significance planes ([§5.3.1](11-layer-encoding.md#531-significance-planes)): a stream's four plane lengths describe planes that are prefix-closed - a non-empty plane may not follow an empty one - and every byte of those planes belongs to a varint. |
+| `ree.data_size`, `ree.no_trailing_bytes` | A slice's stored bytes and its `data_size` agree: the stream at `data_offset` consumes exactly `data_size` bytes with nothing left over, and a slice with `data_size == 0` carries no stream at all - it is an all-black `(layer, sector)` ([§5.7](11-layer-encoding.md#57-canonical-encoding)). |
 | `ree.no_run_count_zero` *(strict)* | A slice MUST NOT use the non-canonical `run_count == 0` form; an all-black slice is stored with `data_size == 0` and no bytes ([§5.3](11-layer-encoding.md#53-binary-ree-no-anti-aliasing)). |
 | `ree.run_lengths` *(strict)* | Binary REE (tag `0x00`): every stored run length is `>= 1`, the implicit final run length is `>= 1`, and the lengths sum to exactly `total_pixels`. |
 | `ree.grayscale_runs` *(strict)* | Grayscale REE (tag `0x01`): every run length is `>= 1` and no two adjacent runs carry the same value. |

@@ -169,7 +169,7 @@ fn tag_and_stream(data: &[u8]) -> Result<(u8, Reader<'_>)> {
             ))
         }
     }
-    Ok((tag, Reader::checked(stream, Check::ReeVarint)))
+    Ok((tag, Reader::checked(stream, Check::ReeDataSize)))
 }
 
 /// Apply a tag's rules to its stream, filling `sink` as it decodes.
@@ -2707,9 +2707,9 @@ mod tests {
         assert_eq!(check_of(&[], 4, false), Check::ReeTag);
         assert_eq!(check_of(&[0x04, 0x00], 4, false), Check::ReeTag);
         assert_eq!(check_of(&[0xFF, 0x00], 4, true), Check::ReeTag);
-        assert_eq!(check_of(&[TAG_BINARY], 4, false), Check::ReeVarint);
+        assert_eq!(check_of(&[TAG_BINARY], 4, false), Check::ReeDataSize);
         assert_eq!(check_of(&[TAG_GRAYSCALE], 4, false), Check::ReeVarint);
-        assert_eq!(check_of(&[TAG_ATTACHED], 4, false), Check::ReeVarint);
+        assert_eq!(check_of(&[TAG_ATTACHED], 4, false), Check::ReeDataSize);
         assert_eq!(
             check_of(&[TAG_SPLIT, TAG_BINARY, 0x01], 4, false),
             Check::ReeVarint
@@ -2967,7 +2967,7 @@ mod tests {
         ];
         assert_eq!(
             check_of(&short_values, SPLIT_TOTAL, false),
-            Check::ReeVarint
+            Check::ReeDataSize
         );
 
         // The overlay must hold exactly the pixels that are neither 0x00 nor
@@ -3089,7 +3089,7 @@ mod tests {
         // A plane length that claims more bytes than the stream holds is a
         // truncated stream.
         let truncated = [TAG_BINARY, 0x00, 0x02, 0x04, 0x00, 0x00, 0x00];
-        assert_eq!(check_of(&truncated, 4, false), Check::ReeVarint);
+        assert_eq!(check_of(&truncated, 4, false), Check::ReeDataSize);
     }
 
     #[test]

@@ -824,10 +824,31 @@ fn invalid_vectors_fail_the_check_they_pin() {
         let key = crypto_record.and_then(|record| session_key(&bytes, record));
 
         // A reader that holds the key verifies AEAD tags in both modes: an
-        // unauthenticated payload is not a strict-only defect.
-        let check = |level: Level| match key {
-            Some(key) => validate::validate_with_key(&bytes, level, key),
-            None => validate::validate(&bytes, level),
+        // unauthenticated payload is not a strict-only defect. Key-recovery
+        // defects live on the opening path, which is what installs a key or
+        // reports why no key can be recovered.
+        let recovery_check = matches!(
+            entry.expected_failure.as_str(),
+            "crypt.key_unwrap" | "crypt.no_key" | "crypt.low_order_point" | "crypt.recipient_entry"
+        );
+        let check = |level: Level| -> lumen::Result<()> {
+            if recovery_check {
+                if let Some(record) = crypto_record {
+                    if let Some(password) = record.password_utf8.as_deref() {
+                        return LumenFile::open_with_password(&bytes, level, password).map(|_| ());
+                    }
+                    if let Some(private) = record.local_recipient_private_key.as_deref() {
+                        let private = hex_bytes32(private);
+                        return LumenFile::open_with_machine_key(&bytes, level, &private)
+                            .map(|_| ());
+                    }
+                }
+                return LumenFile::open(&bytes, level).map(|_| ());
+            }
+            match key {
+                Some(key) => validate::validate_with_key(&bytes, level, key),
+                None => validate::validate(&bytes, level),
+            }
         };
 
         if entry.strict_only {
@@ -968,6 +989,38 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("crypt.recipient_entry", Check::CryptRecipientEntry),
         ("crypt.low_order_point", Check::CryptLowOrderPoint),
         ("crypt.no_key", Check::CryptNoKey),
+        ("header.magic", Check::HeaderMagic),
+        ("header.version", Check::HeaderVersion),
+        ("header.dir_offset", Check::HeaderDirOffset),
+        (
+            "header.total_uncompressed_size",
+            Check::HeaderTotalUncompressedSize,
+        ),
+        ("dir.descriptor", Check::DirDescriptor),
+        ("dir.overlap", Check::DirOverlap),
+        ("dir.chunk_extent", Check::DirChunkExtent),
+        ("dir.head_first", Check::DirHeadFirst),
+        ("presence.head", Check::PresenceHead),
+        ("presence.meta", Check::PresenceMeta),
+        ("presence.layr", Check::PresenceLayr),
+        ("head.version", Check::HeadVersion),
+        ("head.total_layers", Check::HeadTotalLayers),
+        ("head.layer_height", Check::HeadLayerHeight),
+        ("head.build_dims", Check::HeadBuildDims),
+        ("head.display_pixels", Check::HeadDisplayPixels),
+        ("auth.version", Check::AuthVersion),
+        ("auth.frame", Check::AuthFrame),
+        ("meta.json", Check::MetaJson),
+        ("meta.version", Check::MetaVersion),
+        ("meta.required_fields", Check::MetaRequiredFields),
+        ("meta.exposure", Check::MetaExposure),
+        ("meta.layer_height", Check::MetaLayerHeight),
+        ("meta.materials_shape", Check::MetaMaterialsShape),
+        ("meta.cure_curve", Check::MetaCureCurve),
+        ("meta.temperature_range", Check::MetaTemperatureRange),
+        ("zdic.version", Check::ZdicVersion),
+        ("ree.planes", Check::ReePlanes),
+        ("ree.no_trailing_bytes", Check::ReeNoTrailingBytes),
     ];
     NAMES
         .iter()
