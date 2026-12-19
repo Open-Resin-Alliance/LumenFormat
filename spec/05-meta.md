@@ -218,6 +218,13 @@ lift and retract:
   zero, requests no tilt and is printable by any conforming reader. The lift and retract
   fields remain required, because they describe the Z-axis travel a tilting-vat printer may
   still use.
+- A file that performs a tilt cycle on any layer MUST carry exactly one ORA-standard
+  `TILT` marker extension (`EXTD` with `vendor_id = 0`, `ext_type = TILT`, `critical = 1`,
+  `ext_version = 1`, empty `ext_data`) so a pre-v1.1 reader refuses the file instead of
+  skipping the tilt fields and printing straight lift; a file that performs no tilt cycle
+  MUST NOT carry it (`extd.tilt_marker`, `extd.tilt_presence`,
+  [§11.2](17-validation.md#112-semantic-validation), [§4.12](10-scene-chunks.md#412-extd---extension-chunk)).
+  The marker is a refusal guard and carries no parameters of its own.
 
 **Layer motion order.** A layer or sector cycle runs in this fixed order:
 

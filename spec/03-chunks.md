@@ -21,7 +21,7 @@ the file's capabilities at a glance; detailed binary layouts follow.
 | `LAYR` | Layer Data | Yes | Required | Yes | One sector's layer masks for a group of layers, as one zstd frame |
 | `LHAS` | Layer Hashes | No | Optional | No | SHA-256 Merkle tree for integrity verification |
 | `VOXL` | Embedded Scene | No | Optional (opaque) | Yes | Complete VOXL scene file for round-trip re-editing |
-| `EXTD` | Extension | No | Per-extension: refuse a `critical` one you do not implement | Per-extension | Vendor-specific or future standard extensions |
+| `EXTD` | Extension | No | Per-extension: refuse a `critical` one you do not implement | Per-extension | Vendor-specific, future-standard, and ORA critical marker extensions |
 
 The **Required** column is about presence in a file: what an encoder must write. **Reader
 support** is the separate obligation on the other side, and the two do not line up - a

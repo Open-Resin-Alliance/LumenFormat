@@ -33,8 +33,10 @@ chunks, and the layer table indexes the chunk directory directly - and carries
 landed under the same number rather than each taking one. `header.version` names the
 container lineage, and from here it moves only when a breaking revision changes the layout.
 Revision v1.1 is an additive draft: it leaves `header.version = 1`, `meta_version = 1`
-and every other chunk version field unchanged, and changes only what a conforming v1.0
-reader can skip.
+and every other chunk version field unchanged. Its additive JSON fields are skippable by a
+v1.0 reader; a file that requests a vat tilt cycle additionally carries the critical ORA
+`TILT` extension ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)) so a v1.0 reader
+refuses the file rather than skip the tilt fields and print straight lift.
 
 ### 10.2 Forward Compatibility Mechanisms
 
@@ -62,7 +64,7 @@ which number moves.
 | Class | What it covers | Ships as |
 |-------|----------------|----------|
 | **Correction** | Text that contradicts another part; a wrong offset, length or unit; an undefined term; an ambiguity that two conforming implementations could read two ways. It MUST NOT change what a conforming encoder writes for an input the specification already determined. | a patch revision, `v1.0.1` |
-| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or validation check a conforming reader may skip. | a minor revision, `v1.1`; `header.version` unchanged, and an added optional JSON key needs no sub-version bump (`meta_version` stays `1`) |
+| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or validation check. A mechanism whose absence would change what is printed uses a critical extension marker so older readers refuse instead of skipping it. | a minor revision, `v1.1`; `header.version` unchanged, and an added optional JSON key needs no sub-version bump (`meta_version` stays `1`) |
 | **Breaking** | A different layout for an existing field, a changed meaning for an existing value, a removed chunk or field, or different constants for an algorithm this document specifies. | a major revision, `v2.0`, with `header.version = 2` |
 
 **A revision is a draft until the repository declares it published, and a draft may be
@@ -80,8 +82,12 @@ still a draft.
 **Additive** changes ship as a minor revision of this document (`v1.1`) and leave
 `header.version = 1`. A reader that predates one skips what it does not know
 ([§10.2](#102-forward-compatibility-mechanisms)), and a file is never invalid merely
-because it was written against a newer minor revision. Conversely, a reader MUST NOT
-require an optional mechanism in order to decode a file that does not use it.
+because it was written against a newer minor revision. When an additive mechanism changes
+what is printed and cannot be skipped safely, the file carries a critical extension marker
+for it - as v1.1 does with `TILT`
+([§4.12](10-scene-chunks.md#412-extd---extension-chunk)) - so a reader that lacks it refuses
+rather than guesses. Conversely, a reader MUST NOT require an optional mechanism in order
+to decode a file that does not use it.
 
 **Breaking** changes ship as revision `v2.0` with `header.version = 2`, and both container
 versions coexist: v1 files stay readable and printable, and nothing is re-encoded behind the
@@ -92,7 +98,9 @@ not removed before v2.
 **What every revision guarantees:**
 
 - A file written by a conforming v1 encoder is readable by every conforming v1
-  reader, including readers that implement none of its optional chunks.
+  reader that implements the mechanisms the file requests, including readers that
+  implement none of its optional chunks when the file requests none. A reader that lacks a
+  requested mechanism refuses it through a critical extension rather than misprinting it.
 - A field's meaning never changes silently. Redefining a value requires that field's
   sub-version or a container version bump; adding an optional JSON key does not. Additive
   optional fields leave `meta_version = 1`.

@@ -142,7 +142,7 @@ later change as a new revision:
 | Class | What it covers | Ships as |
 |-------|----------------|----------|
 | **Correction** | Text that contradicts another part, a wrong offset, length or unit, an undefined term, an ambiguity two conforming implementations could read two ways | `v1.0.1` |
-| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or check a reader may skip | `v1.1`, `header.version` unchanged |
+| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or check a reader may skip; a mechanism whose omission would change output uses a critical extension marker so older readers refuse | `v1.1`, `header.version` unchanged |
 | **Breaking** | A different layout for an existing field, a changed meaning for an existing value, a removed field, or different algorithm constants | `v2.0`, with `header.version = 2` |
 
 So an implementation can name the revision it was written against and be understood. A

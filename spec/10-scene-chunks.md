@@ -83,11 +83,12 @@ Vendor or future-standard extension data.
 
 Readers skip `EXTD` chunks they do not implement, unless `critical` is set, in which
 case they MUST refuse the file ([§11.2](17-validation.md#112-semantic-validation)). An
-extension with `vendor_id = 0` and one of the reserved type codes below is still
-unimplemented until a reader implements its semantics; reserving the code is not the
-same as defining the payload.
+extension with `vendor_id = 0` and one of the type codes below is still unimplemented until
+a reader implements its semantics; reserving a code is not the same as defining the
+payload. This revision defines `TILT` as an empty critical marker; a reader conforming to
+this revision implements it, while the remaining ORA types are reserved.
 
-**Reserved ORA-standard extension types (`vendor_id = 0`):**
+**ORA-standard extension types (`vendor_id = 0`):**
 
 | `ext_type` | Name | Purpose |
 |------------|------|---------|
@@ -95,6 +96,18 @@ same as defining the payload.
 | `VLYR` | Variable Layers | Per-layer height values. Reserved for a future core mechanism; not usable in v1 ([§5.8](11-layer-encoding.md#58-resin-working-curve-experimental)). |
 | `CMLT` | Compression ML | Training metadata for the `ZDIC` dictionary (corpus size, training parameters). |
 | `CMAP` | Color Map | Per-sector color channel mapping for multi-color printing. |
+| `TILT` | Vat Tilt Marker | Critical marker required when a file requests a vat tilt cycle; empty payload. |
+
+**ORA standard `TILT` marker.** A file that performs a vat tilt cycle on any layer
+([§4.2](05-meta.md#42-meta---metadata-chunk)) MUST carry exactly one `EXTD` chunk with
+`vendor_id = 0`, `ext_type = TILT`, `critical = 1`, `ext_version = 1`, and an empty
+`ext_data` (the 8-byte fixed frame only). A file that performs no tilt cycle MUST NOT carry a
+`TILT` marker. The marker is a refusal guard, not a parameter carrier: all tilt amounts and
+speeds come from `META` and `LROV`. A reader conforming to this revision implements `TILT`
+by validating and accepting the empty marker; a reader that predates this revision does not
+implement it, sees `critical = 1`, and refuses the file instead of skipping the tilt fields
+and printing with straight lift. When `AUTH` is present the marker may be sealed or in the
+clear; the descriptor's `critical` bit is visible either way.
 
 ### 4.12.1 Vendor ID Registry
 
