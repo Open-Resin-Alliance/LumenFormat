@@ -84,6 +84,24 @@
       "title": "File",
       "tabId": "meta",
       "order": 20
+    },
+    {
+      "id": "tilt",
+      "title": "Vat Tilting",
+      "tabId": "motion",
+      "order": 30
+    },
+    {
+      "id": "burn-in-tilt",
+      "title": "Burn-in Vat Tilting",
+      "tabId": "motion",
+      "order": 40
+    },
+    {
+      "id": "kinematics",
+      "title": "Sensor Adaptation",
+      "tabId": "motion",
+      "order": 50
     }
   ],
   "cards": [
@@ -162,6 +180,27 @@
       "title": "Scene",
       "tabId": "meta",
       "sectionId": "file",
+      "order": 10
+    },
+    {
+      "id": "tilt-settings",
+      "title": "Vat Tilting",
+      "tabId": "motion",
+      "sectionId": "tilt",
+      "order": 10
+    },
+    {
+      "id": "burn-in-tilt-settings",
+      "title": "Burn-in Vat Tilting",
+      "tabId": "motion",
+      "sectionId": "burn-in-tilt",
+      "order": 10
+    },
+    {
+      "id": "kinematics-settings",
+      "title": "Sensor Adaptation",
+      "tabId": "motion",
+      "sectionId": "kinematics",
       "order": 10
     }
   ],
@@ -787,6 +826,136 @@
         "order": 10
       },
       "metadataPath": "lumen.embedVoxlScene"
+    },
+    {
+      "key": "tiltAmountPct",
+      "label": "Tilt Amount (%)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "tilt",
+        "cardId": "tilt-settings",
+        "order": 20
+      },
+      "metadataPath": "lumen.tiltAmountPct",
+      "description": "How far the vat tilts down to peel a layer, as a percentage of the printer's maximum tilt. 0 disables the tilt cycle; 100 is full travel, which is what a binary tilting vat uses. Tilt up returns the vat to its level position through the same travel."
+    },
+    {
+      "key": "tiltDownSpeedDegMin",
+      "label": "Tilt Down Speed (deg/min)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100000,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "tilt",
+        "cardId": "tilt-settings",
+        "order": 30
+      },
+      "metadataPath": "lumen.tiltDownSpeedDegMin",
+      "description": "How fast the vat tilts away from the plate to peel the cured layer, in whole degrees per minute. A tilt cycle needs a positive Tilt Amount and both tilt speeds."
+    },
+    {
+      "key": "tiltUpSpeedDegMin",
+      "label": "Tilt Up Speed (deg/min)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100000,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "tilt",
+        "cardId": "tilt-settings",
+        "order": 40
+      },
+      "metadataPath": "lumen.tiltUpSpeedDegMin",
+      "description": "How fast the vat returns to its calibrated level position, in whole degrees per minute."
+    },
+    {
+      "key": "usesTiltingVat",
+      "label": "Tilting Vat",
+      "kind": "boolean",
+      "defaultValue": false,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "tilt",
+        "cardId": "tilt-settings",
+        "order": 10
+      },
+      "metadataPath": "lumen.usesTiltingVat",
+      "description": "Marks the printer as a tilting-vat machine. Required when any tilt amount or speed is positive; a printer that cannot tilt refuses a file that requests a tilt cycle."
+    },
+    {
+      "key": "bottomTiltAmountPct",
+      "label": "Burn-in Tilt Amount (%)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "burn-in-tilt",
+        "cardId": "burn-in-tilt-settings",
+        "order": 10
+      },
+      "metadataPath": "lumen.bottomTiltAmountPct",
+      "description": "Tilt amount for burn-in layers. 0 inherits the normal Tilt Amount, so burn-in layers tilt the same way unless overridden here."
+    },
+    {
+      "key": "bottomTiltDownSpeedDegMin",
+      "label": "Burn-in Tilt Down Speed (deg/min)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100000,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "burn-in-tilt",
+        "cardId": "burn-in-tilt-settings",
+        "order": 20
+      },
+      "metadataPath": "lumen.bottomTiltDownSpeedDegMin",
+      "description": "How fast burn-in layers tilt down to peel. 0 inherits the normal Tilt Down Speed."
+    },
+    {
+      "key": "bottomTiltUpSpeedDegMin",
+      "label": "Burn-in Tilt Up Speed (deg/min)",
+      "kind": "integer",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 100000,
+      "step": 1,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "burn-in-tilt",
+        "cardId": "burn-in-tilt-settings",
+        "order": 30
+      },
+      "metadataPath": "lumen.bottomTiltUpSpeedDegMin",
+      "description": "How fast burn-in layers return the vat to level. 0 inherits the normal Tilt Up Speed."
+    },
+    {
+      "key": "smartKinematics",
+      "label": "Smart Kinematics",
+      "kind": "boolean",
+      "defaultValue": false,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "kinematics",
+        "cardId": "kinematics-settings",
+        "order": 10
+      },
+      "metadataPath": "lumen.smartKinematics",
+      "description": "Lets compatible firmware shorten waits and separation moves using sensor feedback, with this file's resolved values as upper bounds. Off executes every wait and move exactly as written."
     }
   ]
 }

@@ -570,6 +570,56 @@ mod tests {
             .previews()
             .is_empty());
     }
+
+    /// Metadata carrying the required timing fields plus `extra` (with its
+    /// leading comma) inside the `lumen` settings container.
+    fn strict_metadata(extra: &str) -> String {
+        format!(
+            r#"{{"lumen":{{"normalExposureSec":2,"bottomExposureSec":30,"bottomLayerCount":0,
+"transitionLayerCount":0,"liftDistanceMm":5,"liftSpeedMmMin":60,"retractSpeedMmMin":120{extra}}}}}"#
+        )
+    }
+
+    #[test]
+    fn tilt_settings_emit_the_capability_marker_and_kinematics() {
+        let mut job = test_job(None);
+        job.metadata_json = strict_metadata(
+            r#","tiltAmountPct":100,"tiltDownSpeedDegMin":300,"tiltUpSpeedDegMin":600,"smartKinematics":true"#,
+        );
+        let bytes = slice_one_layer(&job);
+        let file = LumenFile::open(&bytes, lumen::validate::Level::Strict)
+            .expect("the tilt file validates strictly");
+        assert_eq!(
+            file.meta()
+                .printer
+                .as_ref()
+                .and_then(|printer| printer.uses_tilting_vat),
+            Some(true)
+        );
+        assert_eq!(file.meta().timing.tilt_amount_pct, Some(100));
+        assert_eq!(file.meta().timing.tilt_down_speed_deg_min, Some(300));
+        assert_eq!(file.meta().timing.tilt_up_speed_deg_min, Some(600));
+        assert_eq!(file.meta().smart_kinematics, Some(true));
+        assert!(file.extensions().iter().any(|ext| ext.is_tilt_marker()));
+    }
+
+    #[test]
+    fn a_declared_tilting_vat_without_tilt_fields_writes_no_marker() {
+        let mut job = test_job(None);
+        job.metadata_json = strict_metadata(r#","usesTiltingVat":true"#);
+        let bytes = slice_one_layer(&job);
+        let file = LumenFile::open(&bytes, lumen::validate::Level::Strict)
+            .expect("the idle tilt file validates strictly");
+        assert_eq!(
+            file.meta()
+                .printer
+                .as_ref()
+                .and_then(|printer| printer.uses_tilting_vat),
+            Some(true)
+        );
+        assert_eq!(file.meta().timing.tilt_amount_pct, None);
+        assert!(!file.extensions().iter().any(|ext| ext.is_tilt_marker()));
+    }
 }
 
 pub fn create_plugin_encoder() -> Vec<Box<dyn FormatEncoder>> {

@@ -33,6 +33,7 @@ use crate::types::SliceJobV3;
 
 use super::lumen_types::{
     DEFAULT_LAYERS_PER_CHUNK, DEFAULT_TAG_PROBE, DEFAULT_ZSTD_LEVEL, ENCODER_NAME,
+    SMART_KINEMATICS_PATH, USES_TILTING_VAT_PATH,
 };
 
 /// LUMEN's `META` requires these ten fields to be present (section 11.2), so every
@@ -216,6 +217,11 @@ fn ms_from_sec(seconds: f64) -> u32 {
     whole(seconds * 1000.0)
 }
 
+/// A percentage to LUMEN's `0`-`100` tilt-travel scale.
+fn tilt_percent(percent: f64) -> u32 {
+    whole(percent).min(100)
+}
+
 /// A percentage to LUMEN's `0`-`255` PWM scale.
 fn pwm_from_percent(percent: f64) -> u32 {
     if !percent.is_finite() || percent <= 0.0 {
@@ -371,6 +377,51 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
         override_wait_ms(&values, &["bottomWaitTimeAfterCureSec", "bottomLightOffDelaySec"]);
     timing.bottom_wait_time_after_lift_ms = override_wait_ms(&values, &["bottomWaitTimeAfterLiftSec"]);
 
+    // Vat tilting (section 4.2, v1.1). The tilt fields are optional and an
+    // absent one resolves to zero, which is what an all-zero page means: no
+    // tilt cycle. The bottom variants are overrides - zero inherits the normal
+    // counterpart - so only a positive value is written, the same rule the
+    // burn-in waits use above. `uses_tilting_vat` is then raised whenever any
+    // tilt value asks for a tilting vat, because the capability flag cannot be
+    // false while META carries non-zero tilt fields (`tilt.capability_flag`).
+    timing.tilt_amount_pct = values
+        .number("tiltAmountPct")
+        .map(tilt_percent)
+        .filter(|percent| *percent > 0);
+    timing.tilt_down_speed_deg_min = values
+        .number("tiltDownSpeedDegMin")
+        .map(whole)
+        .filter(|speed| *speed > 0);
+    timing.tilt_up_speed_deg_min = values
+        .number("tiltUpSpeedDegMin")
+        .map(whole)
+        .filter(|speed| *speed > 0);
+    timing.bottom_tilt_amount_pct = values
+        .number("bottomTiltAmountPct")
+        .map(tilt_percent)
+        .filter(|percent| *percent > 0);
+    timing.bottom_tilt_down_speed_deg_min = values
+        .number("bottomTiltDownSpeedDegMin")
+        .map(whole)
+        .filter(|speed| *speed > 0);
+    timing.bottom_tilt_up_speed_deg_min = values
+        .number("bottomTiltUpSpeedDegMin")
+        .map(whole)
+        .filter(|speed| *speed > 0);
+    let tilt_requested = [
+        timing.tilt_amount_pct,
+        timing.tilt_down_speed_deg_min,
+        timing.tilt_up_speed_deg_min,
+        timing.bottom_tilt_amount_pct,
+        timing.bottom_tilt_down_speed_deg_min,
+        timing.bottom_tilt_up_speed_deg_min,
+    ]
+    .into_iter()
+    .flatten()
+    .any(|value| value > 0);
+    let uses_tilting_vat = values.boolean_at(USES_TILTING_VAT_PATH) || tilt_requested;
+    let smart_kinematics = values.boolean_at(SMART_KINEMATICS_PATH);
+
     let light_pwm = pwm_from_percent(values.number("projectorPwmPercent").unwrap_or(0.0));
     if light_pwm > 0 {
         timing.light_pwm = Some(light_pwm);
@@ -424,6 +475,7 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
         build_depth_um: Some(build_depth_um),
         build_height_um: Some(build_height_um),
         bit_depth,
+        uses_tilting_vat: uses_tilting_vat.then_some(true),
         ..Printer::default()
     };
 
@@ -472,6 +524,7 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
         printer: Some(printer),
         anti_aliasing: Some(anti_aliasing),
         scale_compensation_pct,
+        smart_kinematics: smart_kinematics.then_some(true),
         slicer: Some(Slicer {
             name: Some("DragonFruit".to_string()),
             version: Some(env!("CARGO_PKG_VERSION").to_string()),
