@@ -159,7 +159,7 @@ What replaced them is named in the tables below.
 | `extd.ext_type` | `EXTD` `ext_type` is four ASCII characters. |
 | `extd.flags` | `EXTD` reserved flag bits - 0-3, 5-7 and 25-31 - are 0 ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). |
 | `extd.critical` | Any `EXTD` chunk that a reader does not implement MUST NOT carry `critical = 1`: such a file is unprintable to that reader rather than printable with approximations ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). |
-| `extd.tilt_marker` | An `EXTD` chunk with `vendor_id = 0` and `ext_type = TILT` sets `critical = 1`, has `ext_version = 1`, and carries an empty `ext_data`; a file contains at most one such marker. A `TILT` type under another vendor ID is a vendor extension, not this marker ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). |
+| `extd.tilt_marker` | An `EXTD` chunk with `vendor_id = 0` and `ext_type = TILT` sets `critical = 1`, has `ext_version = 1`, carries an empty `ext_data`, and is stored unsealed and uncompressed; a file contains at most one such marker. A `TILT` type under another vendor ID is a vendor extension, not this marker ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). |
 | `extd.tilt_presence` | A file that performs a vat tilt cycle on any layer - through `META`, a sector override, bottom/transition interpolation, or an `LROV` override - contains exactly one ORA-standard `TILT` marker; a file that performs no tilt cycle contains none ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). |
 
 ### 11.3 Layer Data Validation (post-decompression)

@@ -15,7 +15,8 @@
   frames, `ZDIC`, `META`, `PROF`, `LROV`, `VOXL` - MUST be sealed whenever `AUTH` is present;
   v1 has no partial-encryption mode, so the chunk-level `ENCRYPTED` flag is set on every one
   of them. `PREV` and `EXTD` are the two that may go either way: a file may carry them sealed
-  or in the clear, and a reader that skips them never needs the key. `LHAS` stays plaintext
+  or in the clear, and a reader that skips them never needs the key - except the ORA `TILT`
+  marker, which MUST be clear ([§4.12](10-scene-chunks.md#412-extd---extension-chunk)). `LHAS` stays plaintext
   although its hashes derive from layer content, because it is the one content-derived
   structure a reader is expected to use *before* it has a key - a verification pass checks the
   tree and reports what is intact without decrypting anything - so a sealed `LHAS` is a

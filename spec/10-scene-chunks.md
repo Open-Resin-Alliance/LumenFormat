@@ -106,8 +106,9 @@ this revision implements it, while the remaining ORA types are reserved.
 speeds come from `META` and `LROV`. A reader conforming to this revision implements `TILT`
 by validating and accepting the empty marker; a reader that predates this revision does not
 implement it, sees `critical = 1`, and refuses the file instead of skipping the tilt fields
-and printing with straight lift. When `AUTH` is present the marker may be sealed or in the
-clear; the descriptor's `critical` bit is visible either way.
+and printing with straight lift. The marker MUST be stored unsealed and uncompressed
+(`ENCRYPTED` clear, `size_compressed == 0`) so every reader can recognize it without a
+key; `EXTD` generally may be sealed under `AUTH`, but this marker may not.
 
 ### 4.12.1 Vendor ID Registry
 
