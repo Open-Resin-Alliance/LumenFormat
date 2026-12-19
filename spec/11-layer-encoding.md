@@ -85,7 +85,7 @@ nowhere to go: a decoder rejects a varint that continues past plane 3 (`ree.vari
 an encoder refuses to write one. The ten-byte maximum above applies to the varints a
 stream carries outside a plane array - `run_count`, `aa_pixel_count` and `escape_count`,
 whose values this revision bounds by `total_pixels + 1`. The practical consequence is a
-bound on the mask grid: a layer of more than $2^{28}$ pixels cannot be run-end encoded, because
+bound on the mask grid: a layer of $2^{28}$ pixels or more cannot be run-end encoded, because
 a single run could need a five-byte length. The largest display this specification can
 carry is therefore 268 435 455 mask pixels, about 3.6× a 12K panel; a grid that wide is a
 v2 matter, not a v1 one.
@@ -105,7 +105,7 @@ Runs alternate in value, starting from `first_value`: run `i` carries `first_val
 
 ```rust
 first_value : u8        - Value of the first run. 0x00 = black, 0xFF = white.
-run_count   : varint    - Number of runs (K). 0 = empty layer (all black).
+run_count   : varint    - Number of runs (K). 0 = all black (non-canonical; see below).
 run_len_0   : varint    - Length in pixels of run 0.
 run_len_1   : varint    - Length in pixels of run 1.
 ...
@@ -165,7 +165,7 @@ Absolute end positions are recovered by accumulating the stored lengths.
 total_pixels = display_width_px × display_height_px
 first_value = read_u8()        // 0x00 or 0xFF
 run_count = read_varint()
-if run_count == 0: fill 0; return   // non-canonical, and may carry no plane header
+if run_count == 0: fill 0; return   // non-canonical: no values and no plane header follow
 planes = read_planes()     // always present: four lengths, zero when nothing is stored
 if run_count == 1: fill first_value; return
 
@@ -213,12 +213,14 @@ and 804 bytes and compressed to 994 454, 43 614, 718 and 49 - plane 1 by a facto
 
 Two rules follow. The planes are **prefix-closed**: a varint that reaches plane `j`
 also occupies planes `0..j-1`, so a non-empty plane may not follow an empty one, and
-a strict-mode validator rejects streams that break this. The four lengths are always
-written, so a stream with no stored varints costs four zero bytes - four bytes per
-layer, against the 21% the arrangement returns on a detailed print. A stream that
-ends immediately after its run count is therefore **not** canonical; a decoder MAY
-accept it for the non-canonical `run_count == 0` form, which strict mode rejects
-anyway ([§5.3](#53-binary-ree-no-anti-aliasing)).
+a strict-mode validator rejects streams that break this. For every stream that has a
+length array, the four lengths are always written, so an array with no stored varints
+costs four zero bytes - four bytes per layer, against the 21% the arrangement returns on
+a detailed print. The non-canonical `run_count == 0` forms of binary and grayscale REE
+are the exception: they carry no length array and end immediately after `run_count` (a
+decoder MAY accept them; strict mode rejects them, [§5.3](#53-binary-ree-no-anti-aliasing)).
+Attached REE still writes both length arrays for `run_count == 0`; split REE's binary core
+follows the binary rule before its overlay follows.
 
 ### 5.4 Grayscale REE (Anti-Aliased)
 
@@ -377,8 +379,8 @@ reference encoder writes for the same pixels.
 tag              : u8 = 0x03
 first_value      : u8                     - value of the core's first run: 0x00 or 0xFF
 run_count        : varint                 - runs in the thresholded core (K); 0 is the non-canonical all-black form
-even_lengths     : PLANES(ceil((K-1)/2))  - stored lengths at even indices: runs 0, 2, 4, ...
-odd_lengths      : PLANES(floor((K-1)/2)) - stored lengths at odd indices: runs 1, 3, 5, ...
+even_lengths     : PLANES(ceil((max(K, 1) - 1) / 2))  - stored lengths at even indices: runs 0, 2, 4, ...
+odd_lengths      : PLANES(floor((max(K, 1) - 1) / 2)) - stored lengths at odd indices: runs 1, 3, 5, ...
 aa_pixel_count   : varint                 - pixels in the overlay, in the walk order below
 attach_bits      : ceil(K/4) bytes        - two bits per core run
 escape_count     : varint                 - overlay pixels that no attachment bit names
@@ -396,11 +398,12 @@ core with those pixels written over it. A canonical stream's core is therefore
 encodes, carrying the overlay differently.
 
 `run_count == 0` is the non-canonical form tag `0x00` also has: it decodes to one black run
-over the whole layer, so `first_value` is spent and no length is stored, and the fields that
-follow describe an overlay over a core that is black everywhere - `attach_bits` is
-`ceil(0/4)`, no bytes at all, so every overlay pixel of that form is an escape. Decoders
-MUST accept the form; it is not canonical, and strict-mode validators reject it
-(`ree.no_run_count_zero`, [§11.3](17-validation.md#113-layer-data-validation-post-decompression)).
+over the whole layer, so `first_value` is spent and no length is stored. Both length arrays
+are still written, as `PLANES(0)` (four zero length bytes each), and the fields that follow
+describe an overlay over a core that is black everywhere - `attach_bits` is `ceil(0/4)`, no
+bytes at all, so every overlay pixel of that form is an escape. Decoders MUST accept the
+form; it is not canonical, and strict-mode validators reject it (`ree.no_run_count_zero`,
+[§11.3](17-validation.md#113-layer-data-validation-post-decompression)).
 
 **The parity split.** Stored index `j`, which is run `j`'s length, goes to `even_lengths`
 when `j` is even and to `odd_lengths` when `j` is odd, so the two arrays hold

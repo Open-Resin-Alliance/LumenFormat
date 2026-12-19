@@ -11,13 +11,13 @@ the file's capabilities at a glance; detailed binary layouts follow.
 | Tag | Name | Required | Reader support | Encrypted | Purpose |
 |-----|------|----------|----------------|-----------|---------|
 | `HEAD` | Header | Yes | Required | No | Display dimensions, layer count, encoder identity |
-| `META` | Metadata | Yes | Required | Yes | Print parameters as JSON (exposure, lift, vat tilt, waits, motion) |
+| `META` | Metadata | Yes | Required | Yes | Print parameters as JSON (exposure, lift/retract, vat tilt, waits, smart kinematics, PWM, materials, sectors) |
 | `PROF` | Print Profile | No | Optional | Yes | Named, versioned, reusable profile for Odyssey import |
 | `AUTH` | Authentication | No | Required when the file is encrypted | No | Encryption metadata, key wrapping, machine binding |
 | `LROV` | Layer Override | No | **Required** - refuse a file you cannot honor ([§4.5](08-print-control.md#45-lrov---layer-override-chunk)) | Yes | Timing overrides for one `(layer, sector)` pair |
 | `PREV` | Preview Image | No | Optional | Optional | PNG preview images, multiple roles supported |
 | `LTBL` | Layer Table | Yes | Required | No | Per-`(layer, sector)` chunk index and slice offsets, for random access |
-| `ZDIC` | Zstd Dictionary | No | Required when present | Yes | Trained dictionary shared by every LAYR frame |
+| `ZDIC` | Zstd Dictionary | No | Required when present | Yes | Trained dictionary shared by the LAYR frames that use it |
 | `LAYR` | Layer Data | Yes | Required | Yes | One sector's layer masks for a group of layers, as one zstd frame |
 | `LHAS` | Layer Hashes | No | Optional | No | SHA-256 Merkle tree for integrity verification |
 | `VOXL` | Embedded Scene | No | Optional (opaque) | Yes | Complete VOXL scene file for round-trip re-editing |

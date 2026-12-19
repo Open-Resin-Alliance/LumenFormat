@@ -80,8 +80,8 @@ For `LAYR`, the 4-byte version field stays plaintext and the frame that follows 
 sealed unit ([§4.9](09-layer-data.md#49-layr---layer-data-chunk)). One frame is one unit,
 decrypted whole, and no sealed unit spans two frames, so the version can be read before the
 key is used without a decompression pass. The container's `size_compressed` includes the
-28-byte overhead and `size_uncompressed` does not, so the frame's stored length is
-`size_compressed - 32`.
+4-byte version field and the 28-byte AEAD overhead, while `size_uncompressed` excludes the
+overhead; the frame's stored length is `size_compressed - 32`.
 
 ### 9.4 Session Key Lifecycle
 

@@ -4,7 +4,7 @@
 
 ## 4.1 HEAD - File Header Chunk
 
-**Type tag:** `HEAD` (`0x48 0x45 0x41 0x44`). Required. Must be the first chunk.
+**Type tag:** `HEAD` (`0x48 0x45 0x41 0x44`). Required. Exactly one per file, and must be the first chunk.
 
 **Flags:** uncompressed, unencrypted.
 

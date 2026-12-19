@@ -92,7 +92,7 @@ encrypted alongside the other content chunks when `AUTH` is present.
 | Offset | Size | Type | Field | Description |
 |--------|------|------|-------|-------------|
 | 0 | 4 | `u32` | `zdic_version` | Layout version. `1` for this spec. |
-| 4 | 4 | `u32` | `dict_id` | Zstd dictionary ID (`ZSTD_getDictID_fromDict()`). Must equal the dictionary ID reported by every `LAYR` frame. |
+| 4 | 4 | `u32` | `dict_id` | Zstd dictionary ID (`ZSTD_getDictID_fromDict()`). Must equal the dictionary ID reported by every `LAYR` frame that uses a dictionary; a frame that reports `0` uses none. |
 | 8 | 4 | `u32` | `dict_size` | Byte length of `dict_bytes`. Must not exceed 112 640 bytes (zstd's `ZDICT_DICTSIZE_MAX`). |
 | 12 | N | `[u8; N]` | `dict_bytes` | Raw dictionary bytes exactly as produced by `ZDICT_trainFromBuffer()`. |
 
@@ -199,7 +199,7 @@ form whether the layer as a whole is empty or only this sector is.
 
 ## 4.10 LHAS - Layer Hash Chunk
 
-**Type tag:** `LHAS` (`0x4C 0x48 0x41 0x53`). Optional.
+**Type tag:** `LHAS` (`0x4C 0x48 0x41 0x53`). Optional; at most one `LHAS` chunk per file.
 
 **Flags:** uncompressed, unencrypted.
 
