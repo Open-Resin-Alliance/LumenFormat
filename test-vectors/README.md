@@ -2,7 +2,7 @@
 
 Byte-exact `.lumen` files plus an independent validator, for implementations of
 [`../spec/01-overview.md`](../spec/01-overview.md). The vectors are written against
-LUMEN v1.0 and are validated against it.
+LUMEN v1.1 and are validated against it.
 
 ## Layout
 
@@ -136,12 +136,14 @@ layer 2 and sector 1's own ends at layer 5.
 | `encrypted-password` | 32 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM: an Argon2id-wrapped session key, a sealed dictionary and metadata, and two LAYR chunks whose frames are sealed one by one under the directory index of the chunk that carries each. |
 | `encrypted-machine` | 4 | 1 | ChaCha20-Poly1305, machine binding | Machine-mode ChaCha20-Poly1305 with three recipient entries: a foreign machine, a decoy entry for our own fingerprint whose ephemeral key is the low-order point, and the real entry. A reader that unwraps the decoy without rejecting the all-zero shared secret recovers a different session key and cannot decrypt the file. |
 | `encrypted-both` | 6 | 6 | AES-256-GCM, password, machine binding | Both wrapping modes set in one AUTH chunk, with two sectors whose frames are sealed one by one, each under the directory index of the chunk that carries it. |
-| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, and a settings block reusing META's field names, including the experimental cure curve. |
+| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, a settings block reusing META's field names (including the experimental cure curve and V1.1 tilt fields), and a tilting-vat printer definition. |
 | `layer-overrides` | 10 | 2 | - | Ten layers of one sector with four LROV chunks: one layer with a delta of its own, a range of three whose middle layer carries one field more - so its neighbours share one chunk and it cannot - and a second range of three whose delta is identical on every layer, which is one chunk named by all three. An entry names one chunk or none, so nothing folds: the middle layer resolves from its own set while its neighbours resolve from the shared one. |
 | `lrov-per-pair` | 5 | 1 | - | Five layers of one sector whose three overridden layers carry the very same delta, written as one chunk per pair. Sharing an override chunk is the encoder's choice rather than a rule, so a file that names a different chunk for every pair - and no chunk twice - has to keep working: a reader applies what each entry names either way. |
 | `previews` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with two PREV chunks: a large preview in the clear and a sealed icon. Preview sealing is optional even when the file is encrypted, so both forms are valid in the same file. |
 | `embedded-scene` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed VOXL chunk: the scene bytes are copied in and must come back out unchanged, while LUMEN itself never parses them. |
 | `extensions` | 4 | 2 | - | Two non-critical EXTD chunks - one reserved ORA type code and one vendor extension whose vendor id is unregistered, which section 4.12.1 permits - exercising the frame, the vendor id and critical flag bit, and the rule that readers skip extensions they do not implement. |
+| `tilting-vat` | 6 | 2 | - | Six layers with an active tilting-vat cycle: independent down and up tilt speeds, bottom tilt values blended through the transition layer, `smart_kinematics` true, `printer.uses_tilting_vat` true, one LROV override changing tilt on layer 2, and the required clear critical ORA `TILT` marker. |
+| `tilting-vat-idle` | 2 | 1 | - | A declared tilting-vat printer with non-zero tilt speeds but zero tilt amount: no tilt cycle is performed, so no `TILT` marker is present. |
 
 ## Invalid vectors
 
@@ -212,14 +214,29 @@ layer 2 and sector 1's own ends at layer 5.
 | `extd-truncated` | An EXTD payload is four bytes, too short to carry ext_version and ext_type. | `extd.frame` |
 | `extd-reserved-flags` | An EXTD chunk sets reserved flag bit 0, which must be 0. | `extd.flags` |
 | `extd-type-nonascii` | An EXTD ext_type is four non-ASCII bytes, so no reader can name the extension. | `extd.ext_type` |
+| `presence-prof-duplicate` | The file carries two PROF chunks, while the profile chunk is a singleton. | `presence.prof` |
+| `presence-lhas-duplicate` | The file carries two LHAS chunks, while the hash tree chunk is a singleton. | `presence.lhas` |
+| `presence-voxl-duplicate` | The file carries two VOXL chunks, while the embedded scene chunk is a singleton. | `presence.voxl` |
+| `tilt-amount-range` | META.tilt_amount_pct is 101, outside the integer percentage range 0..=100. | `tilt.amount_range` |
+| `tilt-speed-integer` | META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute. | `tilt.speed_integer` |
+| `tilt-capability-flag` | META carries active tilt fields while printer.uses_tilting_vat is false. | `tilt.capability_flag` |
+| `tilt-lrov-capability` | An LROV override activates tilt while META.printer.uses_tilting_vat is false. | `tilt.capability_flag` |
+| `printer-tilt-flag` | META.printer.uses_tilting_vat is a string rather than a JSON boolean. | `printer.tilt_flag` |
+| `prof-tilt-flag` | PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false. | `printer.tilt_flag` |
+| `meta-smart-kinematics` | META.smart_kinematics is the integer 1 rather than a JSON boolean. | `meta.smart_kinematics` |
+| `extd-tilt-missing` | The file performs a vat tilt cycle but carries no critical ORA TILT marker. | `extd.tilt_presence` |
+| `extd-tilt-extra` | The file carries a critical ORA TILT marker although no layer performs a tilt cycle. | `extd.tilt_presence` |
+| `extd-tilt-marker` | The ORA TILT marker declares ext_version 2 instead of 1. | `extd.tilt_marker` |
+| `extd-tilt-duplicate` | The file carries two ORA TILT markers, while at most one is allowed. | `extd.tilt_marker` |
 | `sealed-without-auth` | META's descriptor sets the encrypted bit while the file header does not, so the file carries no AUTH chunk and no key could open it. | `crypt.chunk_flags` |
 
 ## Check names
 
 Checks are named `<group>.<rule>`, mirroring section 11:
 `trailer.*`, `header.*`, `dir.*`, `presence.*`, `head.*`, `auth.*`,
-`meta.*`, `prof.*`, `lrov.*`, `prev.*`, `voxl.*`, `extd.*`, `ltbl.*`,
-`layr.*`, `zdic.*`, `lhas.*`, `ree.*`, `sector.*`, `crypt.*`.
+`meta.*`, `printer.*`, `tilt.*`, `prof.*`, `lrov.*`, `prev.*`, `voxl.*`,
+`extd.*`, `ltbl.*`, `layr.*`, `zdic.*`, `lhas.*`, `ree.*`, `sector.*`,
+`crypt.*`.
 
 Every `*_ms` duration is checked by the chunk that carries it: `meta.time_integer`
 (which also covers the durations in `META.sectors`), `prof.settings_time_integer`
@@ -297,9 +314,10 @@ decrypt the file at all. Only entry 2 recovers the real key.
   5-31 reserved, and there may be several `PREV` chunks in a file.
 - `EXTD` is pinned at the frame level: `ext_version`, `ext_type`, the `vendor_id` field
   and the `critical` bit, plus the rule that a reader must refuse a critical extension it
-  does not implement. This validator implements none, so any critical extension fails
-  here - the check is deliberately reader-relative. Extension payloads themselves are
-  vendor-defined: they are copied through, never interpreted.
+  does not implement. This validator implements only the clear, uncompressed ORA `TILT`
+  marker, so every other critical extension fails here - the check is deliberately
+  reader-relative. Extension payloads themselves are vendor-defined: they are copied
+  through, never interpreted.
 - The `VOXL` vector pins the transport contract only: the scene is copied in and must
   come back out byte for byte, and LUMEN never parses it. Its payload is a synthetic
   V1 document rather than a real slice, which is sufficient precisely because the chunk

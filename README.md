@@ -157,8 +157,8 @@ independently of the specification's own encoder:
 
 | Path | Contents |
 |------|----------|
-| `valid/*.lumen` | 16 files a conforming reader must accept, each pinning the structures it contains |
-| `invalid/*.lumen` | 66 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
+| `valid/*.lumen` | 18 files a conforming reader must accept, each pinning the structures it contains |
+| `invalid/*.lumen` | 80 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
 | `manifest.json` | Golden data for every vector: sizes, offsets, the layer table, each `LAYR` chunk's frame, per-layer hashes, Merkle root, CRC-32C, the timing a conforming reader must resolve for a sample of `(layer, sector)` points, and the credentials for encrypted vectors |
 | [`rust/corpus-gen/`](rust/corpus-gen/) | `make_vectors`: reference encoder that regenerates the corpus from the specification |
 | [`rust/corpus/`](rust/corpus/) | `verify_vectors`: independent reader and validator, sharing no code with the generator. `cross_check` runs it against files the reference crate wrote |
@@ -204,7 +204,7 @@ published on crates.io, and this repository is the source of that release:
 
 ```toml
 [dependencies]
-lumen-format = "1.0"
+lumen-format = "1.1"
 # Or from a checkout. DragonFruit takes this route, where this repository is the
 # plugins/lumen submodule and the plugin and the crate stay in step:
 lumen-format = { path = "plugins/lumen/rust/lumen" }

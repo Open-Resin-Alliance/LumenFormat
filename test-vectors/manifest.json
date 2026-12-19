@@ -1,6 +1,6 @@
 {
   "generator": {
-    "format_revision": "1.0",
+    "format_revision": "1.1",
     "note": "Compressed payload bytes depend on the zstd version and level. Uncompressed structures (HEAD, AUTH, LTBL, LAYR's version field, LHAS, REE streams, directory, trailer) are exact. Sealed units are exact too: every nonce, salt and key is derived from a fixed SHAKE-256 seed, so regeneration is deterministic. Those values are public test data; real encoders must draw them from a CSPRNG.",
     "zstd_layer_level": 6,
     "zstd_small_level": 3,
@@ -769,6 +769,146 @@
       "strict_only": false
     },
     {
+      "base_vector": null,
+      "description": "The file carries two PROF chunks, while the profile chunk is a singleton.",
+      "expected_failure": "presence.prof",
+      "file": "invalid/presence-prof-duplicate.lumen",
+      "file_sha256": "d1bc88bbda5a52779d74d063b1a8251cc11d1a4a238b58e9efc14c310ef87fef",
+      "file_size": 2133,
+      "name": "presence-prof-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two LHAS chunks, while the hash tree chunk is a singleton.",
+      "expected_failure": "presence.lhas",
+      "file": "invalid/presence-lhas-duplicate.lumen",
+      "file_sha256": "ecdd0a822cf5080bb6db77db2980918b8f70826a916a39416d77ccb625d48bfc",
+      "file_size": 1037,
+      "name": "presence-lhas-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two VOXL chunks, while the embedded scene chunk is a singleton.",
+      "expected_failure": "presence.voxl",
+      "file": "invalid/presence-voxl-duplicate.lumen",
+      "file_sha256": "a7c29f0d3b56bff40772c7caf915f15edcac259fcb24aec75a1b98e2fdba2532",
+      "file_size": 1221,
+      "name": "presence-voxl-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.tilt_amount_pct is 101, outside the integer percentage range 0..=100.",
+      "expected_failure": "tilt.amount_range",
+      "file": "invalid/tilt-amount-range.lumen",
+      "file_sha256": "28dd13264706cdf496d250922d8b437d127d898ea195db0cd811be592c7be108",
+      "file_size": 989,
+      "name": "tilt-amount-range",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute.",
+      "expected_failure": "tilt.speed_integer",
+      "file": "invalid/tilt-speed-integer.lumen",
+      "file_sha256": "d529b4701c9cdd4c3381d359f7d6c15e626f2a52cac7cfd379a76acc7ca66821",
+      "file_size": 989,
+      "name": "tilt-speed-integer",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META carries active tilt fields while printer.uses_tilting_vat is false.",
+      "expected_failure": "tilt.capability_flag",
+      "file": "invalid/tilt-capability-flag.lumen",
+      "file_sha256": "b97999e900016cc2db0975e87da3b2eaf63f9461c6b94d81bc5e73c5615937ac",
+      "file_size": 973,
+      "name": "tilt-capability-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "An LROV override activates tilt while META.printer.uses_tilting_vat is false.",
+      "expected_failure": "tilt.capability_flag",
+      "file": "invalid/tilt-lrov-capability.lumen",
+      "file_sha256": "cb2f405da335ba8d946e55991cc009d1210d6a5c2a36afad14c8d5d0cd02635b",
+      "file_size": 1021,
+      "name": "tilt-lrov-capability",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.printer.uses_tilting_vat is a string rather than a JSON boolean.",
+      "expected_failure": "printer.tilt_flag",
+      "file": "invalid/printer-tilt-flag.lumen",
+      "file_sha256": "2a5b8c5056353e885cf1170e51c691d75e5c8e3e94b31c6089ef1638b16709d1",
+      "file_size": 869,
+      "name": "printer-tilt-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false.",
+      "expected_failure": "printer.tilt_flag",
+      "file": "invalid/prof-tilt-flag.lumen",
+      "file_sha256": "8a3d3c4b1ae07076bc0ad5ed3859e2f68f7aeb47493edb6007f6382ace0c82cc",
+      "file_size": 1524,
+      "name": "prof-tilt-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.smart_kinematics is the integer 1 rather than a JSON boolean.",
+      "expected_failure": "meta.smart_kinematics",
+      "file": "invalid/meta-smart-kinematics.lumen",
+      "file_sha256": "3d4bfc7cb69f32b37aad2f20700adbdc2654655f33b8038e766bd14c69992314",
+      "file_size": 845,
+      "name": "meta-smart-kinematics",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
+      "expected_failure": "extd.tilt_presence",
+      "file": "invalid/extd-tilt-missing.lumen",
+      "file_sha256": "1812306ab946acfb7e95f81802cd2483d577dd6656a73dcd8c2a74f10ac012ac",
+      "file_size": 949,
+      "name": "extd-tilt-missing",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries a critical ORA TILT marker although no layer performs a tilt cycle.",
+      "expected_failure": "extd.tilt_presence",
+      "file": "invalid/extd-tilt-extra.lumen",
+      "file_sha256": "a376d6913ee83c45de5e684f1c077fe1105e67688f323b28f4c9fa82bcdb4306",
+      "file_size": 877,
+      "name": "extd-tilt-extra",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The ORA TILT marker declares ext_version 2 instead of 1.",
+      "expected_failure": "extd.tilt_marker",
+      "file": "invalid/extd-tilt-marker.lumen",
+      "file_sha256": "8c085c4dccfc2fcb0a8234e324f523dcf10f9bbb1d6b31ba4ae66b8aab0169f5",
+      "file_size": 989,
+      "name": "extd-tilt-marker",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two ORA TILT markers, while at most one is allowed.",
+      "expected_failure": "extd.tilt_marker",
+      "file": "invalid/extd-tilt-duplicate.lumen",
+      "file_sha256": "80dcbf7650e0e5fdbad347f00799496dc5bef9fad4d4f80ddf6d80ac7128e62e",
+      "file_size": 1029,
+      "name": "extd-tilt-duplicate",
+      "strict_only": false
+    },
+    {
       "base_vector": "binary-basic",
       "description": "META's descriptor sets the encrypted bit while the file header does not, so the file carries no AUTH chunk and no key could open it.",
       "expected_failure": "crypt.chunk_flags",
@@ -991,6 +1131,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 333,
           "wait_time_before_cure_ms": 1200
@@ -1009,6 +1152,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 333,
           "wait_time_before_cure_ms": 1200
@@ -1027,6 +1173,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 167,
           "wait_time_before_cure_ms": 600
@@ -1045,6 +1194,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1063,6 +1215,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1229,6 +1384,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1247,6 +1405,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1265,6 +1426,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1283,6 +1447,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1493,6 +1660,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1511,6 +1681,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1529,6 +1702,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1547,6 +1723,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1565,6 +1744,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1697,6 +1879,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1715,6 +1900,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1733,6 +1921,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3182,6 +3373,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3200,6 +3394,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3218,6 +3415,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3236,6 +3436,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3254,6 +3457,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3471,6 +3677,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3489,6 +3698,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3507,6 +3719,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3525,6 +3740,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3543,6 +3761,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3561,6 +3782,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3579,6 +3803,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3597,6 +3824,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4022,6 +4252,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4040,6 +4273,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4058,6 +4294,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4076,6 +4315,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4094,6 +4336,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4112,6 +4357,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4130,6 +4378,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4148,6 +4399,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4166,6 +4420,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4184,6 +4441,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4202,6 +4462,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4972,6 +5235,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4990,6 +5256,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5008,6 +5277,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5026,6 +5298,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5044,6 +5319,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5209,6 +5487,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5227,6 +5508,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5245,6 +5529,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5263,6 +5550,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5559,6 +5849,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5577,6 +5870,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5595,6 +5891,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5613,6 +5912,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5631,6 +5933,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5649,6 +5954,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5667,6 +5975,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5685,6 +5996,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5703,6 +6017,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5721,6 +6038,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5733,7 +6053,7 @@
     {
       "chunk_count": 8,
       "chunk_payload_sha256": {
-        "PROF": "bc4c67f7d2752c834ea87d26b56227583fd8279bb4a31ca6687dea86176757b1"
+        "PROF": "224fd0bb3caf612f5634922c859ce2b19781aab12ff241c08e69c48b98d36054"
       },
       "crypto": {
         "argon2": {
@@ -5756,7 +6076,7 @@
         "dict_size": 0,
         "present": false
       },
-      "dir_offset": 1448,
+      "dir_offset": 1504,
       "display_height_px": 48,
       "display_width_px": 64,
       "features": [
@@ -5770,8 +6090,8 @@
         "aes-256-gcm"
       ],
       "file": "valid/print-profile.lumen",
-      "file_sha256": "a86582ba4d76641b31bb6b1867076f17115c7e4559d200b1b9e01459bdfaa416",
-      "file_size": 1712,
+      "file_sha256": "cdb630ced9755353b7867e7da2e09560d3d65d93d4baae0ffed551a86c4a138a",
+      "file_size": 1768,
       "header_flags": 8,
       "layer_height_um": 50,
       "layers": [
@@ -5907,6 +6227,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5925,6 +6248,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5943,6 +6269,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5961,14 +6290,17 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
         }
       ],
       "total_layers": 4,
-      "total_uncompressed_size": 2370,
-      "trailer_crc32c": "0x05F74EFA"
+      "total_uncompressed_size": 2517,
+      "trailer_crc32c": "0x252E2E33"
     },
     {
       "chunk_count": 10,
@@ -6259,6 +6591,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6277,6 +6612,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6295,6 +6633,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6313,6 +6654,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6331,6 +6675,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 900,
           "wait_time_before_cure_ms": 500
@@ -6349,6 +6696,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6367,6 +6717,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6385,6 +6738,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6403,6 +6759,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6421,6 +6780,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6600,6 +6962,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6618,6 +6983,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6636,6 +7004,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6654,6 +7025,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6672,6 +7046,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6860,6 +7237,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6878,6 +7258,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6896,6 +7279,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6914,6 +7300,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7098,6 +7487,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7116,6 +7508,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7134,6 +7529,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7152,6 +7550,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7323,6 +7724,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7341,6 +7745,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7359,6 +7766,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7377,6 +7787,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7385,6 +7798,444 @@
       "total_layers": 4,
       "total_uncompressed_size": 796,
       "trailer_crc32c": "0xFD313050"
+    },
+    {
+      "chunk_count": 8,
+      "chunk_payload_sha256": {
+        "EXTD": [
+          "32de9022bf12437a1d0e67f1cc13ad32984355b1bf1dbb754a2610ec54e7cb29"
+        ],
+        "LROV": [
+          "783e1e8bbcc448b825a1eb4adaa3807bf966ad2e7674bb96e6a8657ccbabdfc6"
+        ]
+      },
+      "description": "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+      "dict": {
+        "dict_id": 0,
+        "dict_size": 0,
+        "present": false
+      },
+      "dir_offset": 955,
+      "display_height_px": 48,
+      "display_width_px": 64,
+      "features": [
+        "tilting-vat",
+        "tilt-cycle",
+        "tilt-marker",
+        "smart-kinematics",
+        "bottom-transition-blend",
+        "lrov-tilt-override",
+        "binary-ree"
+      ],
+      "file": "valid/tilting-vat.lumen",
+      "file_sha256": "6179798670034c5e3e79891ea8c0e28c6b46a35ed0888a940494388ad1a2dc54",
+      "file_size": 1219,
+      "header_flags": 0,
+      "layer_height_um": 50,
+      "layers": [
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 0,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 1,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 2,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 3,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 4,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 5,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        }
+      ],
+      "layers_per_chunk": 3,
+      "layr_chunks": [
+        {
+          "content_size": 24,
+          "dict_id": 0,
+          "first_layer": 0,
+          "frame_size": 23,
+          "index": 6,
+          "layer_count": 3,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 27,
+          "version": 1
+        },
+        {
+          "content_size": 24,
+          "dict_id": 0,
+          "first_layer": 3,
+          "frame_size": 23,
+          "index": 7,
+          "layer_count": 3,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 27,
+          "version": 1
+        }
+      ],
+      "ltbl": [
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 0,
+          "first_layr": 6,
+          "first_lrov": 0,
+          "layer": 0,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 1,
+          "first_layr": 6,
+          "first_lrov": 0,
+          "layer": 1,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 16,
+          "data_size": 8,
+          "entry_index": 2,
+          "first_layr": 6,
+          "first_lrov": 2,
+          "layer": 2,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 3,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 3,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 4,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 4,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 16,
+          "data_size": 8,
+          "entry_index": 5,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 5,
+          "sector_id": 0
+        }
+      ],
+      "merkle_root": "f29a83e97b0b569fbb2dd0673cd3e9ce282e4ce274bfc226f16a9480a106bae9",
+      "multi_sector": false,
+      "name": "tilting-vat",
+      "resolved_timing": [
+        {
+          "exposure_ms": 30000,
+          "layer": 0,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 150,
+          "tilt_up_speed_deg_min": 300,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 30000,
+          "layer": 1,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 150,
+          "tilt_up_speed_deg_min": 300,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 16250,
+          "layer": 2,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 200,
+          "tilt_up_speed_deg_min": 400,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 2500,
+          "layer": 3,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 100,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 2500,
+          "layer": 5,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 100,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        }
+      ],
+      "total_layers": 6,
+      "total_uncompressed_size": 1268,
+      "trailer_crc32c": "0x39A8B826"
+    },
+    {
+      "chunk_count": 5,
+      "description": "Two layers on a declared tilting-vat printer with non-zero tilt speeds but zero travel: no tilt cycle is performed and no TILT marker is present.",
+      "dict": {
+        "dict_id": 0,
+        "dict_size": 0,
+        "present": false
+      },
+      "dir_offset": 541,
+      "display_height_px": 48,
+      "display_width_px": 64,
+      "features": [
+        "tilting-vat",
+        "no-tilt-cycle",
+        "no-tilt-marker",
+        "binary-ree"
+      ],
+      "file": "valid/tilting-vat-idle.lumen",
+      "file_sha256": "6401bf410236c02c705f2452a39529f90a36e8fc66483621587d6dd0bab6f91c",
+      "file_size": 709,
+      "header_flags": 0,
+      "layer_height_um": 50,
+      "layers": [
+        {
+          "decompressed_sha256": "f817f7794198bcd74702f2d999019d2512eaa66b365e4eca3e631bc19473384d",
+          "empty": false,
+          "index": 0,
+          "lhas_leaf": "2eb3fbb4aed3dc4a1d1412c263b3994c400178ad86d37cabb66009c79e878ad9",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "f817f7794198bcd74702f2d999019d2512eaa66b365e4eca3e631bc19473384d",
+          "empty": false,
+          "index": 1,
+          "lhas_leaf": "2eb3fbb4aed3dc4a1d1412c263b3994c400178ad86d37cabb66009c79e878ad9",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        }
+      ],
+      "layers_per_chunk": 2,
+      "layr_chunks": [
+        {
+          "content_size": 16,
+          "dict_id": 0,
+          "first_layer": 0,
+          "frame_size": 25,
+          "index": 4,
+          "layer_count": 2,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 29,
+          "version": 1
+        }
+      ],
+      "ltbl": [
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 0,
+          "first_layr": 4,
+          "first_lrov": 0,
+          "layer": 0,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 1,
+          "first_layr": 4,
+          "first_lrov": 0,
+          "layer": 1,
+          "sector_id": 0
+        }
+      ],
+      "merkle_root": "e781a8cf12fe7eb1eea3e1b5e2f391819d1b304708b5f49a29d5ba893364920a",
+      "multi_sector": false,
+      "name": "tilting-vat-idle",
+      "resolved_timing": [
+        {
+          "exposure_ms": 30000,
+          "layer": 0,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 30000,
+          "layer": 1,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        }
+      ],
+      "total_layers": 2,
+      "total_uncompressed_size": 724,
+      "trailer_crc32c": "0x80C33C39"
     }
   ]
 }
