@@ -50,7 +50,7 @@ use crate::content::{
     tilt_speed_integer_ok, time_fields_integer,
 };
 use crate::crypto::{
-    argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock,
+    argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock, KeyRecovery,
     SEALABLE_CHUNK_TYPES,
 };
 use crate::decompress::{frame_content_size, frame_dict_id, Decoder};
@@ -204,6 +204,13 @@ impl Checks {
         self.has("__checks_complete")
     }
 
+    /// Mark the report complete when a structural failure leaves no further
+    /// checks to run.
+    pub fn finish(mut self) -> Self {
+        self.check("__checks_complete", true);
+        self
+    }
+
     /// Print every check, one per line, in the format the corpus' own validator
     /// prints: name, verdict, and the wording of a failure.
     pub fn print_verbose(&self) {
@@ -270,7 +277,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // ---- container ------------------------------------------------------
     let trailer_ok = raw.len() >= 8 && &raw[raw.len() - 8..raw.len() - 4] == b"LEND";
     if !checks.check("trailer.magic", trailer_ok) {
-        return checks;
+        return checks.finish();
     }
     let stored_crc = u32_at(raw, raw.len() - 4).expect("trailer.magic sized the file");
     checks.check(
@@ -278,7 +285,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         crc32c::crc32c(&raw[..raw.len() - 8]) == stored_crc,
     );
     if !checks.check("header.magic", raw.starts_with(b"LUMN")) {
-        return checks;
+        return checks.finish();
     }
     checks.check("header.version", u32_at(raw, 4) == Some(1));
 
@@ -290,7 +297,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(raw, 20),
         u64_at(raw, 24),
     ) else {
-        return checks;
+        return checks.finish();
     };
     // §3.1: bits 0, 2 and 4 are reserved, and bit 1 and bit 3 are the two flags
     // this revision defines.
@@ -302,7 +309,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         "header.dir_offset",
         dir_offset >= 32 && directory_end <= payload_end,
     ) {
-        return checks;
+        return checks.finish();
     }
 
     let mut entries = Vec::new();
@@ -320,6 +327,9 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
             flags: u32::from_le_bytes(record[28..32].try_into().expect("u32")),
         });
     }
+    // header.dir_offset sized the directory slice; every fixed 32-byte record
+    // inside it parsed, so the descriptor framing check is satisfied.
+    checks.check("dir.descriptor", entries.len() == chunk_count as usize);
     // A record with a zero offset is unused, and every index the tables carry
     // is an index into the whole directory rather than into this list (§4.7),
     // so the index is kept beside the record rather than thrown away.
@@ -390,11 +400,11 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
 
     // ---- HEAD ------------------------------------------------------------
     let Some(hdr_chunk) = first(&real, b"HEAD") else {
-        return checks;
+        return checks.finish();
     };
     let head = stored(raw, hdr_chunk.entry);
     let (Some(head_version), Some(name_len)) = (u32_at(head, 0), u32_at(head, 4)) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("head.version", head_version == 1);
     checks.check(
@@ -407,7 +417,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(head, 16 + name_len),
         u32_at(head, 20 + name_len),
     ) else {
-        return checks;
+        return checks.finish();
     };
     let (Some(build_w), Some(build_d), Some(build_h), Some(layer_h), Some(total_layers)) = (
         u32_at(head, 24 + name_len),
@@ -416,7 +426,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(head, 36 + name_len),
         u32_at(head, 40 + name_len),
     ) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("head.total_layers", total_layers > 0);
     checks.check("head.layer_height", layer_h > 0);
@@ -429,7 +439,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
 
     // ---- LTBL -----------------------------------------------------------
     let Some(ltbl_chunk) = first(&real, b"LTBL") else {
-        return checks;
+        return checks.finish();
     };
     let ltbl = stored(raw, ltbl_chunk.entry);
     let (Some(table_version), Some(layer_count), Some(entry_size), Some(entry_count)) = (
@@ -438,7 +448,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(ltbl, 8),
         u32_at(ltbl, 12),
     ) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("ltbl.version", table_version == 1);
     checks.check("ltbl.entry_size", entry_size >= 28);
@@ -557,7 +567,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // block table: the chunk is the unit, and the frame's own header carries the
     // output size a reader allocates from.
     if layr_chunks.is_empty() {
-        return checks;
+        return checks.finish();
     }
     checks.check(
         "layr.version",
@@ -573,10 +583,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     if let Some(lhas_chunk) = lhas_entries.first() {
         let lhas = stored(raw, lhas_chunk.entry);
         let (Some(&algorithm), Some(&hash_size)) = (lhas.first(), lhas.get(1)) else {
-            return checks;
+            return checks.finish();
         };
         let Some(leaf_count) = u32_at(lhas, 2) else {
-            return checks;
+            return checks.finish();
         };
         let root = at(lhas, 6, 32);
         for index in 0..leaf_count as usize {
@@ -609,6 +619,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     let mut tag_ok = true;
     let mut halt_crypto = false;
     let mut halt_content = false;
+    let mut crypto_failure: Option<&'static str> = None;
 
     let auth_chunk = if auth_entries.len() == 1 {
         auth_entries.first().copied()
@@ -668,6 +679,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                     mc_len >= 104 && mc_len % 104 == 0,
                 );
             }
+            checks.check(
+                "crypt.recipient_entry",
+                mode & 0x02 == 0 || (ok_machine && mc_len % 104 == 0),
+            );
             let mut ok_budget = true;
             if mode & 0x01 != 0 {
                 let params = argon2_params(auth, pw_len);
@@ -686,10 +701,11 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 && ok_machine
                 && ok_budget
             {
-                session_key = recover_session_key(auth, crypto, mode, pw_len, mc_len);
-                if session_key.is_none() {
-                    halt_crypto = true;
-                    halt_content = true;
+                match recover_session_key(auth, crypto, mode, pw_len, mc_len) {
+                    KeyRecovery::Key(key) => session_key = Some(key),
+                    KeyRecovery::KeyUnwrap => crypto_failure = Some("crypt.key_unwrap"),
+                    KeyRecovery::LowOrderPoint => crypto_failure = Some("crypt.low_order_point"),
+                    KeyRecovery::NoKey => crypto_failure = Some("crypt.no_key"),
                 }
             } else {
                 halt_crypto = true;
@@ -718,67 +734,75 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // ---- decrypt --------------------------------------------------------
     // The key itself was unwrapped above, because its success decides whether
     // the content checks can run at all.
-    if crypto_engaged && !halt_crypto {
-        checks.check("crypt.key_unwrap", session_key.is_some());
-        if let Some(key) = session_key {
-            for chunk in &real {
-                let sealable = SEALABLE_CHUNK_TYPES.contains(&&chunk.entry.ctype);
-                if sealable && chunk.entry.ctype != *b"LAYR" && chunk.entry.flags & SEALED_FLAG != 0
-                {
-                    match open_unit(
-                        &key,
-                        &cipher_id,
-                        &chunk.entry.ctype,
-                        0,
-                        stored(raw, chunk.entry),
-                    ) {
-                        Ok(plain) => {
-                            decrypted.insert(chunk.entry.offset, plain);
-                        }
-                        Err(_) => tag_ok = false,
-                    }
-                }
-            }
-            for chunk in &layr_chunks {
-                if chunk.entry.flags & SEALED_FLAG == 0 {
-                    continue;
-                }
-                let container = stored(raw, chunk.entry);
-                let frame = container
-                    .get(LAYR_HEADER_SIZE as usize..)
-                    .unwrap_or_default();
-                // §9.3: a `LAYR` frame's AAD binds the chunk's directory index,
-                // not a unit number inside the chunk - there is one unit, so an
-                // all-zero index would let two chunks' ciphertexts be swapped.
-                match open_unit(&key, &cipher_id, b"LAYR", chunk.index as u32, frame) {
-                    Ok(plain) => {
-                        layr_plain.insert(chunk.index, plain);
-                    }
-                    Err(_) => {
-                        // A frame that opens under some *other* directory index
-                        // is not corrupt: it was sealed against the wrong one,
-                        // which is the binding defect rather than a tag
-                        // failure. The plaintext it yields is the real one, so
-                        // the rest of the run still sees this file's content.
-                        match first_index_that_opens(
-                            &key,
-                            &cipher_id,
-                            frame,
-                            chunk.index,
-                            chunk_count as usize,
-                        ) {
-                            Some((index, plain)) => {
-                                unit_index_bound = false;
-                                layr_plain.insert(index, plain);
-                            }
-                            None => tag_ok = false,
-                        }
-                    }
-                }
-            }
-        } else {
+    if crypto_engaged {
+        if let Some(failure) = crypto_failure {
+            checks.check(failure, false);
             halt_crypto = true;
             halt_content = true;
+        } else if !halt_crypto {
+            checks.check("crypt.key_unwrap", session_key.is_some());
+            if let Some(key) = session_key {
+                for chunk in &real {
+                    let sealable = SEALABLE_CHUNK_TYPES.contains(&&chunk.entry.ctype);
+                    if sealable
+                        && chunk.entry.ctype != *b"LAYR"
+                        && chunk.entry.flags & SEALED_FLAG != 0
+                    {
+                        match open_unit(
+                            &key,
+                            &cipher_id,
+                            &chunk.entry.ctype,
+                            0,
+                            stored(raw, chunk.entry),
+                        ) {
+                            Ok(plain) => {
+                                decrypted.insert(chunk.entry.offset, plain);
+                            }
+                            Err(_) => tag_ok = false,
+                        }
+                    }
+                }
+                for chunk in &layr_chunks {
+                    if chunk.entry.flags & SEALED_FLAG == 0 {
+                        continue;
+                    }
+                    let container = stored(raw, chunk.entry);
+                    let frame = container
+                        .get(LAYR_HEADER_SIZE as usize..)
+                        .unwrap_or_default();
+                    // §9.3: a `LAYR` frame's AAD binds the chunk's directory index,
+                    // not a unit number inside the chunk - there is one unit, so an
+                    // all-zero index would let two chunks' ciphertexts be swapped.
+                    match open_unit(&key, &cipher_id, b"LAYR", chunk.index as u32, frame) {
+                        Ok(plain) => {
+                            layr_plain.insert(chunk.index, plain);
+                        }
+                        Err(_) => {
+                            // A frame that opens under some *other* directory index
+                            // is not corrupt: it was sealed against the wrong one,
+                            // which is the binding defect rather than a tag
+                            // failure. The plaintext it yields is the real one, so
+                            // the rest of the run still sees this file's content.
+                            match first_index_that_opens(
+                                &key,
+                                &cipher_id,
+                                frame,
+                                chunk.index,
+                                chunk_count as usize,
+                            ) {
+                                Some((index, plain)) => {
+                                    unit_index_bound = false;
+                                    layr_plain.insert(index, plain);
+                                }
+                                None => tag_ok = false,
+                            }
+                        }
+                    }
+                }
+            } else {
+                halt_crypto = true;
+                halt_content = true;
+            }
         }
     }
 
@@ -801,8 +825,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // A file whose key or tags did not check out is still validated
     // structurally, but its content is never parsed.
     if halt_content {
-        checks.check("__checks_complete", true);
-        return checks;
+        return checks.finish();
     }
     let content = Content {
         raw,
@@ -817,7 +840,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // carry the fields they look for, which is a second finding rather than a
     // reason to stop.
     let Some(meta_plain) = content.of(b"META") else {
-        return checks;
+        return checks.finish();
     };
     let meta_json = parse_json(&meta_plain);
     checks.check("meta.json", matches!(meta_json, Some(Value::Object(_))));
@@ -874,10 +897,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // its own ENCRYPTED bit (§4.6), independent of the file-level flag.
     if let Some(chunk) = first(&real, b"PROF") {
         let Some(prof_plain) = content.bytes(&chunk) else {
-            return checks;
+            return checks.finish();
         };
         let Some(prof) = parse_json(&prof_plain) else {
-            return checks;
+            return checks.finish();
         };
         let prof = if prof.is_object() {
             prof
@@ -955,7 +978,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         let mut plaintexts: Vec<Vec<u8>> = Vec::new();
         for chunk in &lrov_chunks {
             let Some(lrov_plain) = content.bytes(chunk) else {
-                return checks;
+                return checks.finish();
             };
             match parse_json(&lrov_plain) {
                 Some(Value::Object(fields)) => {
@@ -1070,7 +1093,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         let mut previews = Vec::new();
         for chunk in &prev_entries {
             let Some(plain) = content.bytes(chunk) else {
-                return checks;
+                return checks.finish();
             };
             previews.push(plain);
         }
@@ -1090,7 +1113,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // file over its embedded scene, so loose mode records nothing here.
     if let Some(chunk) = first(&real, b"VOXL") {
         let Some(voxl) = content.bytes(&chunk) else {
-            return checks;
+            return checks.finish();
         };
         if strict {
             checks.check(
@@ -1198,12 +1221,12 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check("zdic.single", zdic_entries.len() <= 1);
     if let Some(chunk) = zdic_entries.first() {
         let Some(zdic) = content.bytes(chunk) else {
-            return checks;
+            return checks.finish();
         };
         let (Some(version), Some(declared_dict_id), Some(dict_size)) =
             (u32_at(&zdic, 0), u32_at(&zdic, 4), u32_at(&zdic, 8))
         else {
-            return checks;
+            return checks.finish();
         };
         dict_id = declared_dict_id;
         dictionary = at(&zdic, 12, u128::from(dict_size)).to_vec();
@@ -1217,7 +1240,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         zdic_present = dict_size > 0;
     }
     let Ok(mut decoder) = Decoder::new(&dictionary) else {
-        return checks;
+        return checks.finish();
     };
 
     // ---- LAYR frames ----------------------------------------------------

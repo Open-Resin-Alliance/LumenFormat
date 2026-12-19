@@ -122,7 +122,20 @@ pub fn argon2_params(auth: &[u8], pw_len: u32) -> Option<(u32, u32, u8)> {
     ))
 }
 
-/// Unwrap the session key per §4.4; `None` when no credential works.
+/// Why a credential could or could not recover the file's session key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyRecovery {
+    /// A credential unwrapped the session key.
+    Key([u8; 32]),
+    /// A matching credential failed its AES-256-KW unwrap.
+    KeyUnwrap,
+    /// Every matching machine entry yielded the all-zero X25519 shared secret.
+    LowOrderPoint,
+    /// No credential matched, or the file carried no usable credential.
+    NoKey,
+}
+
+/// Unwrap the session key per §4.4, classifying the failure for §11.4.
 ///
 /// Password mode is tried first, then every machine-binding entry whose
 /// fingerprint matches ours (§4.4.2 step 1: an all-zero shared secret - the
@@ -133,20 +146,38 @@ pub fn recover_session_key(
     mode: u32,
     pw_len: u32,
     mc_len: u32,
-) -> Option<[u8; 32]> {
-    let crypto = crypto?;
+) -> KeyRecovery {
+    let Some(crypto) = crypto else {
+        return KeyRecovery::NoKey;
+    };
+    let mut password_unwrap_failed = false;
     if mode & 0x01 != 0 {
         if let (Some(password), Some(params)) = (&crypto.password_utf8, &crypto.argon2) {
             if pw_len >= 65 {
                 if let Some(key) = password_session_key(password, params, auth) {
-                    return Some(key);
+                    return KeyRecovery::Key(key);
                 }
+                password_unwrap_failed = true;
             }
         }
     }
+    let mut matched_low_order = false;
     if mode & 0x02 != 0 {
-        let private = crypto.local_recipient_private_key.as_deref()?;
-        let secret = StaticSecret::from(unhex32(private)?);
+        let Some(private) = crypto.local_recipient_private_key.as_deref() else {
+            return if password_unwrap_failed {
+                KeyRecovery::KeyUnwrap
+            } else {
+                KeyRecovery::NoKey
+            };
+        };
+        let Some(private) = unhex32(private) else {
+            return if password_unwrap_failed {
+                KeyRecovery::KeyUnwrap
+            } else {
+                KeyRecovery::NoKey
+            };
+        };
+        let secret = StaticSecret::from(private);
         let local_public = PublicKey::from(&secret);
         let machine_fp = Sha256::digest(local_public.as_bytes());
         let base = 20 + pw_len as usize;
@@ -161,10 +192,11 @@ pub fn recover_session_key(
             }
             let ephemeral = &entry[32..64];
             let Ok(ephemeral) = <[u8; 32]>::try_from(ephemeral) else {
-                continue;
+                return KeyRecovery::KeyUnwrap;
             };
             let shared = secret.diffie_hellman(&PublicKey::from(ephemeral));
             if shared.as_bytes().iter().all(|&b| b == 0) {
+                matched_low_order = true;
                 continue;
             }
             let mut info = Vec::with_capacity(23 + 32 + 32);
@@ -176,14 +208,21 @@ pub fn recover_session_key(
                 .expand(&info, &mut kek)
                 .is_err()
             {
-                continue;
+                return KeyRecovery::KeyUnwrap;
             }
-            if let Some(key) = unwrap_key(&kek, &entry[64..104]) {
-                return Some(key);
-            }
+            return match unwrap_key(&kek, &entry[64..104]) {
+                Some(key) => KeyRecovery::Key(key),
+                None => KeyRecovery::KeyUnwrap,
+            };
         }
     }
-    None
+    if password_unwrap_failed {
+        KeyRecovery::KeyUnwrap
+    } else if matched_low_order {
+        KeyRecovery::LowOrderPoint
+    } else {
+        KeyRecovery::NoKey
+    }
 }
 
 fn password_session_key(password: &str, params: &Argon2Cost, auth: &[u8]) -> Option<[u8; 32]> {
