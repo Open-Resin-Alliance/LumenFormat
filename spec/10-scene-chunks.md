@@ -40,8 +40,8 @@ and a print reader that skips the chunk entirely is conforming.
 **Design notes:**
 - The VOXL chunk is optional. A `.lumen` file without it is still a valid
   printable file - it just cannot be re-edited (the source scene is missing).
-- Only one `VOXL` chunk should be present. If multiple are present, readers
-  should use the first one.
+- At most one `VOXL` chunk may be present. A second `VOXL` chunk is invalid and is
+  rejected under `presence.voxl` ([§11](17-validation.md#11-reader-validation-requirements)).
 - The VOXL payload is zstd-compressed for storage efficiency. VOXL V2 already
   uses zlib internally; recompressing the whole file with zstd is expected to
   yield additional size reduction.
@@ -98,16 +98,16 @@ same as defining the payload.
 
 ### 4.12.1 Vendor ID Registry
 
-`vendor_id` is a 16-bit namespace the Alliance assigns, and this table is the register of it.
-It is a **label, not a dispatch mechanism**: a reader acts on the `critical` bit and on the
-`ext_type` it finds, and never needs this list to read a file - an extension is implemented or
-it is not, and the list only settles who owns a number.
+`vendor_id` is a 16-bit namespace the Alliance assigns, and the tables below are the
+register of it. It is a **label, not a dispatch mechanism**: a reader acts on the `critical`
+bit and on the `ext_type` it finds, and never needs these tables to read a file - an
+extension is implemented or it is not, and the tables only settle who owns a number.
 
 **One ID per vendor, not per product.** A vendor's extensions are told apart by `ext_type`,
 which is that vendor's own namespace: `SIGN` under `0x0000` and `SIGN` under a vendor's ID are
 two different extensions, and a vendor allocates its type codes however it likes, in its own
-documentation. So a manufacturer with several printer lines - Concepts 3D and its Athena
-printers, say - registers once and distinguishes its extensions by type.
+documentation. So a manufacturer with several printer lines - Concepts 3D Systems Inc. and
+its Athena printers, say - registers once and distinguishes its extensions by type.
 
 **Assignment.** An ID is requested from the Alliance (an issue on this repository), assigned
 once, and never reassigned, not even when a vendor stops using one: a file written years ago
@@ -123,11 +123,19 @@ bytes are `43 33` - which is what lets an unfamiliar extension be identified in 
 opening this document. IDs that need no mnemonic, or whose two characters are taken, are
 assigned in the ordinary way; only the vendor's own registration fixes which it is.
 
+**Reserved IDs**
+
 | `vendor_id` | Bytes | Vendor | Notes |
 |-------------|-------|--------|-------|
 | `0x0000` | - | ORA standard | Reserved for the standard extension types above; never assigned to a vendor. |
-| `0x3343` | `C3` | Concepts 3D | Athena printers. Extension types are Concepts 3D's own. |
-| `0xFFFF` | - | - | Reserved: not assigned, and a reader treats it as any other vendor it does not know. |
+| `0xFFFF` | - | ORA testing | Official testing ID; may be used internally for testing when no vendor ID has been assigned. |
+
+**Vendor-assigned IDs**
+
+| `vendor_id` | Bytes | Vendor | Notes |
+|-------------|-------|--------|-------|
+| `0x3343` | `C3` | Concepts 3D Systems Inc. | Athena printers. Extension types are its own. |
+| `0x5250` | `PR` | Prusa Research a.s. | Original Prusa printers. Extension types are Prusa Research's own. |
 
 An ID that is not listed here is not an error and not a defect in the file: it belongs to a
 vendor that registered after this revision was published, or to one that did not register at

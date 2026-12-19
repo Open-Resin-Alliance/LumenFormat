@@ -8,26 +8,33 @@
 
 | Level | Field | Description |
 |-------|-------|-------------|
-| File | `header.version` | Breaking changes to the binary container. |
-| HEAD chunk | `head_version` | New fields added to HEAD; compatible across file versions. |
-| META chunk | `meta_version` | Additive changes to the META JSON schema. `LROV` and `PROF.settings` carry META's field names and units. |
+| File | `header.version` | Format version of the binary container; changes only for a breaking container layout. |
+| HEAD chunk | `head_version` | Layout version of the HEAD chunk; changes when its field layout changes. |
+| META chunk | `meta_version` | Schema version of the META JSON. Additive optional keys keep it at `1`; a change a v1 reader cannot skip bumps it. `LROV` and `PROF.settings` carry META's field names and units. |
 | LTBL chunk | `table_version` | Changes to the layer table's header or entry layout. |
 | AUTH chunk | `auth_version` | Changes to encryption metadata layout. |
 | LAYR chunk | `layr_version` | Changes to the chunk's container or frame layout. |
 | ZDIC chunk | `zdic_version` | Changes to the dictionary chunk layout. |
 | EXTD chunk | `ext_version` | Per-extension versioning. |
 
-`header.version` is the container version, not the version of this document: LUMEN
-v1.0 is carried by `header.version = 1`. A revision that changes the container
-layout bumps `header.version`; one that only adds fields bumps that field's own
-sub-version.
+A **format version** is carried in the file by `header.version` and by each chunk's
+own version field. A **revision** is the specification's numbered state - `v1.0`,
+`v1.1` and so on - and is not stored in the file. `header.version` is the container
+version, not the revision of this document: LUMEN revision v1.0 is carried by
+`header.version = 1`. A revision that changes the container layout bumps
+`header.version`. Additive optional fields do not bump a chunk version: an added JSON
+key is skipped by a v1.0 reader ([§10.2](#102-forward-compatibility-mechanisms)), so
+`meta_version` stays `1` for the additive fields of revision v1.1.
 
-This revision rearranges the container - a sector's data and overrides have their own
+LUMEN v1.0 rearranged the container - a sector's data and overrides have their own
 chunks, and the layer table indexes the chunk directory directly - and carries
 `header.version = 1`. It settled that layout while v1.0 was a draft, which
 [§10.3](#103-change-control) permits: a draft may be revised in place, so the rearrangements
 landed under the same number rather than each taking one. `header.version` names the
 container lineage, and from here it moves only when a breaking revision changes the layout.
+Revision v1.1 is an additive draft: it leaves `header.version = 1`, `meta_version = 1`
+and every other chunk version field unchanged, and changes only what a conforming v1.0
+reader can skip.
 
 ### 10.2 Forward Compatibility Mechanisms
 
@@ -55,7 +62,7 @@ which number moves.
 | Class | What it covers | Ships as |
 |-------|----------------|----------|
 | **Correction** | Text that contradicts another part; a wrong offset, length or unit; an undefined term; an ambiguity that two conforming implementations could read two ways. It MUST NOT change what a conforming encoder writes for an input the specification already determined. | a patch revision, `v1.0.1` |
-| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or validation check a conforming reader may skip. | a minor revision, `v1.1`; that field's own sub-version where it has one, and `header.version` unchanged |
+| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or validation check a conforming reader may skip. | a minor revision, `v1.1`; `header.version` unchanged, and an added optional JSON key needs no sub-version bump (`meta_version` stays `1`) |
 | **Breaking** | A different layout for an existing field, a changed meaning for an existing value, a removed chunk or field, or different constants for an algorithm this document specifies. | a major revision, `v2.0`, with `header.version = 2` |
 
 **A revision is a draft until the repository declares it published, and a draft may be
@@ -76,8 +83,8 @@ still a draft.
 because it was written against a newer minor revision. Conversely, a reader MUST NOT
 require an optional mechanism in order to decode a file that does not use it.
 
-**Breaking** changes ship as `v2.0` with `header.version = 2`, and both versions
-coexist: v1 files stay readable and printable, and nothing is re-encoded behind the
+**Breaking** changes ship as revision `v2.0` with `header.version = 2`, and both container
+versions coexist: v1 files stay readable and printable, and nothing is re-encoded behind the
 user's back. Where a better mechanism replaces an existing chunk, both are present
 during a transition period and readers prefer the newer one - but the older chunk is
 not removed before v2.
@@ -87,7 +94,8 @@ not removed before v2.
 - A file written by a conforming v1 encoder is readable by every conforming v1
   reader, including readers that implement none of its optional chunks.
 - A field's meaning never changes silently. Redefining a value requires that field's
-  sub-version or a container version bump.
+  sub-version or a container version bump; adding an optional JSON key does not. Additive
+  optional fields leave `meta_version = 1`.
 - Each published revision records its class and its changes in the repository's release
   notes, so an implementation can audit itself against it.
 - A published revision's text never changes. Corrections reach it as a new revision, which
