@@ -158,14 +158,14 @@ independently of the specification's own encoder:
 | Path | Contents |
 |------|----------|
 | `valid/*.lumen` | 18 files a conforming reader must accept, each pinning the structures it contains |
-| `invalid/*.lumen` | 80 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
+| `invalid/*.lumen` | 133 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
 | `manifest.json` | Golden data for every vector: sizes, offsets, the layer table, each `LAYR` chunk's frame, per-layer hashes, Merkle root, CRC-32C, the timing a conforming reader must resolve for a sample of `(layer, sector)` points, and the credentials for encrypted vectors |
 | [`rust/corpus-gen/`](rust/corpus-gen/) | `make_vectors`: reference encoder that regenerates the corpus from the specification |
 | [`rust/corpus/`](rust/corpus/) | `verify_vectors`: independent reader and validator, sharing no code with the generator. `cross_check` runs it against files the reference crate wrote |
 
 Because the generator and the validator share no code, and neither depends on the reference
 crate, agreement between them is evidence that the specification is unambiguous rather than
-that one module is self-consistent. Eight invalid vectors are marked `strict_only`: their
+that one module is self-consistent. Fourteen invalid vectors are marked `strict_only`: their
 defect is invisible to a loose-mode reader, and the corpus asserts that a loose read accepts
 them, which pins the loose/strict distinction itself.
 

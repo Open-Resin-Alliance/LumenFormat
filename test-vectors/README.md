@@ -74,11 +74,11 @@ So this corpus pins:
 ## Validation levels
 
 Every valid vector is accepted at both levels, and every invalid vector fails at the level
-its check names, which is `Loose` unless the manifest marks it `strict_only`. The eight
+its check names, which is `Loose` unless the manifest marks it `strict_only`. The fourteen
 `strict_only` vectors take the opposite direction as well: the corpus asserts that a loose
 read **accepts** them, so the loose/strict split is pinned rather than described. A third
 party self-testing against this corpus should therefore run its own reader twice - once
-loose, expecting `valid/` to pass and the eight `strict_only` files to pass too, and once
+loose, expecting `valid/` to pass and the fourteen `strict_only` files to pass too, and once
 strict, expecting every file in `invalid/` to fail the check its manifest entry names.
 
 Re-running `make_vectors` under a different zstd version may change
@@ -229,6 +229,59 @@ layer 2 and sector 1's own ends at layer 5.
 | `extd-tilt-marker` | The ORA TILT marker declares ext_version 2 instead of 1. | `extd.tilt_marker` |
 | `extd-tilt-duplicate` | The file carries two ORA TILT markers, while at most one is allowed. | `extd.tilt_marker` |
 | `sealed-without-auth` | META's descriptor sets the encrypted bit while the file header does not, so the file carries no AUTH chunk and no key could open it. | `crypt.chunk_flags` |
+| `trailer-magic` | The trailer's magic is XXXX rather than LEND. | `trailer.magic` |
+| `header-magic` | The file header does not begin with the LUMN magic. | `header.magic` |
+| `header-version` | The file header declares container version 2. | `header.version` |
+| `header-dir-offset` | The directory offset points at the end of the file. | `header.dir_offset` |
+| `header-flags-reserved` | The file header sets reserved flag bit 0. | `header.flags_reserved` |
+| `header-total-uncompressed-size` | The header's total uncompressed size is one byte more than the entries sum to. | `header.total_uncompressed_size` |
+| `dir-overlap` | The second chunk's descriptor points at offset 32, overlapping the HEAD chunk. | `dir.overlap` |
+| `dir-chunk-extent` | The last chunk's descriptor places its payload past the end of the file. | `dir.chunk_extent` |
+| `dir-head-first` | The HEAD chunk is not the first descriptor in the directory. | `dir.head_first` |
+| `presence-head` | The file carries no HEAD chunk; its first descriptor names HEDX. | `presence.head` |
+| `presence-meta` | The file carries no META chunk. | `presence.meta` |
+| `presence-layr` | The file carries no LAYR chunk. | `presence.layr` |
+| `head-version` | HEAD.head_version is 2, which no reader implements. | `head.version` |
+| `head-total-layers` | HEAD declares zero total layers. | `head.total_layers` |
+| `head-layer-height` | HEAD.layer_height_um is zero. | `head.layer_height` |
+| `head-build-dims` | HEAD.build_height_um is zero. | `head.build_dims` |
+| `head-display-pixels` | HEAD.display_width_px is zero. | `head.display_pixels` |
+| `meta-json` | The META payload is not JSON. | `meta.json` |
+| `meta-version` | META.meta_version is 2, which no reader implements. | `meta.version` |
+| `meta-required-fields` | META omits the required normal_exposure_ms field. | `meta.required_fields` |
+| `meta-exposure` | META.normal_exposure_ms is zero. | `meta.exposure` |
+| `meta-layer-height` | META.layer_height_um is zero. | `meta.layer_height` |
+| `meta-materials-shape` | META.materials is an empty array. | `meta.materials_shape` |
+| `meta-cure-curve` | META.cure_curve.dp_um is zero. | `meta.cure_curve` |
+| `meta-temperature-range` | META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120. | `meta.temperature_range` |
+| `prof-settings-time-integer` | PROF.settings.wait_time_before_cure_ms is 500.5, not a whole number of milliseconds. | `prof.settings_time_integer` |
+| `ltbl-version` | LTBL.table_version is 2, which no reader implements. | `ltbl.version` |
+| `ltbl-entry-size` | LTBL.entry_size is 27, below the 28-byte v1 entry. | `ltbl.entry_size` |
+| `ltbl-layer-count` | LTBL describes six layers while HEAD declares five. | `ltbl.layer_count` |
+| `zdic-version` | ZDIC.zdic_version is 2, which no reader implements. | `zdic.version` |
+| `zdic-dict-size` | ZDIC.dict_size is 112641 bytes, above zstd's 112640-byte maximum. | `zdic.dict_size` |
+| `zdic-single` | The file carries two ZDIC chunks. | `zdic.single` |
+| `lhas-frame` | LHAS declares seven leaves while the payload holds six. | `lhas.frame` |
+| `lhas-hash-algorithm` | LHAS.hash_algorithm is 2 rather than SHA-256 (0x01). | `lhas.hash_algorithm` |
+| `lhas-layer-count` | LHAS declares five layers while HEAD declares six. | `lhas.layer_count` |
+| `auth-version` | AUTH.auth_version is 2, which no reader implements. | `auth.version` |
+| `auth-frame` | AUTH declares a four-gigabyte password section while the chunk carries far less. | `auth.frame` |
+| `ree-tag` | Layer 0 carries unknown encoding tag 0x04. | `ree.tag` |
+| `ree-varint` | Layer 0's binary stream ends inside the run_count varint. | `ree.varint` |
+| `ree-data-size` | Layer 0's stored stream is a tag byte with no body, so its slice is shorter than the stream it starts. | `ree.data_size` |
+| `ree-first-value` | Binary REE layer 0 carries first_value 0x7F, neither 0x00 nor 0xFF. | `ree.first_value` |
+| `ree-planes` | Binary REE layer 0 has plane 1 non-empty while plane 0 is empty. | `ree.planes` *(strict)* |
+| `ree-run-lengths` | Binary REE layer 0 stores a zero-length run. | `ree.run_lengths` *(strict)* |
+| `ree-grayscale-runs` | Grayscale REE layer 0 repeats value 0x64 in adjacent runs. | `ree.grayscale_runs` *(strict)* |
+| `ree-grayscale-all-binary` | Grayscale REE layer 0 holds only 0x00/0xFF pixels, where tag 0x00 is required. | `ree.grayscale_all_binary` *(strict)* |
+| `ree-split-threshold` | Split REE layer 0 carries overlay value 0x10 over an 0xFF core, so it thresholds to the other binary value. | `ree.split_threshold` *(strict)* |
+| `ree-split-positions` | Split REE layer 0's two overlay positions repeat the same pixel. | `ree.split_positions` |
+| `ree-end-positions` | Binary REE layer 0's first stored run ends 3073 pixels into a 3072-pixel layer. | `ree.end_positions` |
+| `ree-no-trailing-bytes` | Layer 0's binary stream is followed by one unreferenced byte inside its stored slice. | `ree.no_trailing_bytes` |
+| `sector-partition` | Layer 0's two sector masks expose overlapping pixels 50..100. | `sector.partition` *(strict)* |
+| `crypt-key-unwrap` | The password section's wrapped session key is altered by one bit, so AES-256-KW unwrap fails under the correct password. | `crypt.key_unwrap` |
+| `crypt-no-key` | The machine section carries only a foreign recipient entry, so this machine's key matches no entry. | `crypt.no_key` |
+| `crypt-low-order-point` | The only entry matching this machine's fingerprint uses a low-order ephemeral key, so every matching exchange yields the all-zero shared secret. | `crypt.low_order_point` |
 
 ## Check names
 
