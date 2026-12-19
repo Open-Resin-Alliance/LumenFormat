@@ -42,9 +42,12 @@ use sha2::{Digest, Sha256};
 use crate::bytes::{at, u32_at, u64_at};
 use crate::container::{Chunk, COMPRESSED_TYPES, ENCRYPTED_FLAG, LAYR_HEADER_SIZE, SEALED_FLAG};
 use crate::content::{
-    cure_curve_ok, is_int, is_positive_number, is_uuid, materials_shape_ok, meta_pwm_range_ok,
-    png_header_ok, pwm_range_ok, sector_material_index_ok, sectors_shape_ok, sectors_time_integer,
-    temperature_range_ok, time_fields_integer,
+    cure_curve_ok, has_nonzero_tilt, is_int, is_positive_number, is_uuid, materials_shape_ok,
+    meta_pwm_range_ok, meta_smart_kinematics_ok, meta_tilt_amount_range_ok,
+    meta_tilt_capability_ok, meta_tilt_speed_integer_ok, png_header_ok, printer_tilt_flag_ok,
+    printer_uses_tilting_vat_true, profile_tilt_flag_ok, pwm_range_ok, sector_material_index_ok,
+    sectors_shape_ok, sectors_time_integer, temperature_range_ok, tilt_amount_range_ok,
+    tilt_speed_integer_ok, time_fields_integer,
 };
 use crate::crypto::{
     argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock,
@@ -53,7 +56,7 @@ use crate::crypto::{
 use crate::decompress::{frame_content_size, frame_dict_id, Decoder};
 use crate::primitives::merkle_root;
 use crate::ree::{self, Violation};
-use crate::timing::TimingInputs;
+use crate::timing::{self, TimingInputs};
 
 /// `META`'s required fields (§4.2).
 const REQUIRED_META_FIELDS: [&str; 10] = [
@@ -374,6 +377,9 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check("presence.meta", count(&real, b"META") == 1);
     checks.check("presence.ltbl", count(&real, b"LTBL") == 1);
     checks.check("presence.layr", count(&real, b"LAYR") >= 1);
+    checks.check("presence.prof", count(&real, b"PROF") <= 1);
+    checks.check("presence.lhas", count(&real, b"LHAS") <= 1);
+    checks.check("presence.voxl", count(&real, b"VOXL") <= 1);
     // LHAS is optional (§4.10), and §10.3 forbids requiring an optional
     // mechanism in order to decode a file that does not use it - so its absence
     // is not a failure, and the checks over it below do not apply.
@@ -827,6 +833,11 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         "meta.time_integer",
         time_fields_integer(&meta) && sectors_time_integer(sector_defs),
     );
+    checks.check("tilt.amount_range", meta_tilt_amount_range_ok(&meta));
+    checks.check("tilt.speed_integer", meta_tilt_speed_integer_ok(&meta));
+    checks.check("tilt.capability_flag", meta_tilt_capability_ok(&meta));
+    checks.check("printer.tilt_flag", printer_tilt_flag_ok(&meta));
+    checks.check("meta.smart_kinematics", meta_smart_kinematics_ok(&meta));
     checks.check(
         "meta.required_fields",
         REQUIRED_META_FIELDS
@@ -874,6 +885,15 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
             Value::Object(serde_json::Map::new())
         };
         let settings = prof.get("settings");
+        checks.check(
+            "tilt.amount_range",
+            settings.is_none_or(tilt_amount_range_ok),
+        );
+        checks.check(
+            "tilt.speed_integer",
+            settings.is_none_or(tilt_speed_integer_ok),
+        );
+        checks.check("printer.tilt_flag", profile_tilt_flag_ok(&prof));
         checks.check(
             "prof.profile_identity",
             is_nonempty_string(prof.get("profile_name"))
@@ -955,6 +975,18 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 lrov_bodies.values().all(time_fields_integer),
             );
             checks.check("pwm.range", lrov_bodies.values().all(pwm_range_ok));
+            checks.check(
+                "tilt.amount_range",
+                lrov_bodies.values().all(tilt_amount_range_ok),
+            );
+            checks.check(
+                "tilt.speed_integer",
+                lrov_bodies.values().all(tilt_speed_integer_ok),
+            );
+            checks.check(
+                "tilt.capability_flag",
+                !lrov_bodies.values().any(has_nonzero_tilt) || printer_uses_tilting_vat_true(&meta),
+            );
             // §4.7: each `LROV` chunk is one `(layer, sector)`'s override set.
             // Two rules read that, and they are different defects, so they are
             // different verdicts - each recorded here in the order the corpus
@@ -1078,6 +1110,8 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // cannot satisfy the frame at all, so it is reported as a frame failure
     // rather than raised.
     let extd_entries = find(&real, b"EXTD");
+    let mut tilt_marker_count = 0usize;
+    let mut tilt_marker_ok = true;
     if !extd_entries.is_empty() {
         let mut extensions: Vec<Option<Vec<u8>>> = Vec::new();
         for chunk in &extd_entries {
@@ -1106,21 +1140,51 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 .iter()
                 .all(|chunk| (chunk.entry.flags & 0xFE00_00EF) == 0),
         );
-        // `critical` is reader-relative: a reader that does not implement the
-        // extension must refuse the file rather than print an approximation.
-        // This reference validator implements no extension semantics, so every
-        // critical EXTD is a file it must not accept.
+        let is_tilt = |chunk: &Chunk, blob: Option<&Vec<u8>>| -> bool {
+            let vendor = (chunk.entry.flags >> 8) & 0xFFFF;
+            vendor == 0 && blob.is_some_and(|blob| blob.len() >= 8 && &blob[4..8] == b"TILT")
+        };
+        // `critical` is reader-relative: this validator implements the ORA
+        // `TILT` marker, so a critical TILT is not an unknown critical
+        // extension, while every other critical EXTD is.
         checks.check(
             "extd.critical",
-            extd_entries
-                .iter()
-                .all(|chunk| (chunk.entry.flags & 0x0100_0000) == 0),
+            extd_entries.iter().enumerate().all(|(index, chunk)| {
+                chunk.entry.flags & 0x0100_0000 == 0 || is_tilt(chunk, extensions[index].as_ref())
+            }),
         );
+        for (index, chunk) in extd_entries.iter().enumerate() {
+            let blob = extensions[index].as_ref();
+            let vendor = (chunk.entry.flags >> 8) & 0xFFFF;
+            let is_type = blob.is_some_and(|blob| blob.len() >= 8 && &blob[4..8] == b"TILT");
+            if vendor == 0 && is_type {
+                tilt_marker_count += 1;
+                let critical = chunk.entry.flags & 0x0100_0000 != 0;
+                let version_ok = blob.and_then(|blob| u32_at(blob, 0)) == Some(1);
+                let empty = blob.is_some_and(|blob| blob.len() == 8);
+                let clear = chunk.entry.flags & SEALED_FLAG == 0 && chunk.entry.csz == 0;
+                if !(critical && version_ok && empty && clear) {
+                    tilt_marker_ok = false;
+                }
+            }
+        }
+        checks.check("extd.tilt_marker", tilt_marker_ok && tilt_marker_count <= 1);
         payloads.insert(
             *b"EXTD",
             Payload::Many(extensions.into_iter().flatten().collect()),
         );
     }
+    let performs_tilt = checks.timing.as_ref().is_some_and(|inputs| {
+        spans.iter().enumerate().any(|(layer, span)| {
+            sectors[span.clone()].iter().any(|entry| {
+                timing::resolve(inputs, layer as u32, entry.sector_id).performs_tilt_cycle()
+            })
+        })
+    });
+    checks.check(
+        "extd.tilt_presence",
+        performs_tilt == (tilt_marker_count == 1),
+    );
 
     // ---- ZDIC -----------------------------------------------------------
     let zdic_entries = find(&real, b"ZDIC");

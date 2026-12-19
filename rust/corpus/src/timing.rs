@@ -63,7 +63,7 @@ struct Field {
 }
 
 /// §8's fields, in the order a resolved point lists them.
-const FIELDS: [Field; 14] = [
+const FIELDS: [Field; 17] = [
     Field {
         key: "layer_height_um",
         normal: "layer_height_um",
@@ -162,6 +162,27 @@ const FIELDS: [Field; 14] = [
         blends: true,
         absent: 0,
     },
+    Field {
+        key: "tilt_down_speed_deg_min",
+        normal: "tilt_down_speed_deg_min",
+        bottom: "bottom_tilt_down_speed_deg_min",
+        blends: true,
+        absent: 0,
+    },
+    Field {
+        key: "tilt_up_speed_deg_min",
+        normal: "tilt_up_speed_deg_min",
+        bottom: "bottom_tilt_up_speed_deg_min",
+        blends: true,
+        absent: 0,
+    },
+    Field {
+        key: "tilt_amount_pct",
+        normal: "tilt_amount_pct",
+        bottom: "bottom_tilt_amount_pct",
+        blends: true,
+        absent: 0,
+    },
 ];
 
 /// The values §8 resolves for one `(layer, sector)` point.
@@ -184,6 +205,14 @@ impl Resolved {
             .iter()
             .position(|field| field.key == key)
             .map(|index| self.values[index])
+    }
+
+    /// Whether this point's resolved timing performs a vat tilt cycle: tilt
+    /// travel and both direction speeds are non-zero.
+    pub fn performs_tilt_cycle(&self) -> bool {
+        self.get("tilt_amount_pct").unwrap_or(0) != 0
+            && self.get("tilt_down_speed_deg_min").unwrap_or(0) != 0
+            && self.get("tilt_up_speed_deg_min").unwrap_or(0) != 0
     }
 }
 

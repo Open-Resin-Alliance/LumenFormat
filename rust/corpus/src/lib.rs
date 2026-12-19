@@ -1,6 +1,6 @@
 //! The specification's own reader.
 //!
-//! Validates a `.lumen` file against LUMEN v1.0 without using the reference
+//! Validates a `.lumen` file against LUMEN v1.1 without using the reference
 //! crate. That is the whole point of this package existing separately: the
 //! corpus is evidence about the *specification* only if a second, independent
 //! reading of the text - this one - agrees with the bytes the generator wrote.
