@@ -6,7 +6,7 @@
 
 This section defines how individual layer images are encoded into compact byte
 streams. LUMEN replaces the run-length encoding (RLE) used by every existing
-format with **run-end encoding (REE)**. Binary REE stores end positions only, with
+format with **run-end encoding (REE)**. Binary REE stores run lengths only, with
 run values implicit in their strict alternation, so a binary layer costs fewer numbers
 per run than classic RLE. Grayscale REE stores one value and one length per run - the
 same count as RLE - and takes its gains from cross-layer compression. For
@@ -35,11 +35,13 @@ mask: `HEAD.display_width_px × HEAD.display_height_px`.
 
 ### 5.1 Rationale
 
-Conceptually, REE replaces classic RLE `(value, length)` with `(value, end_position)`
-where `end_position` is the cumulative absolute pixel index where the run ends. Binary REE
-stores those positions as the differences between them - the run lengths ([§5.3](#53-binary-ree-no-anti-aliasing)) -
-while grayscale REE stores them absolutely ([§5.4](#54-grayscale-ree-anti-aliased)). For binary images where runs
-strictly alternate, run values are implicit, so only the lengths are stored.
+Conceptually, REE describes a scanline by where its runs end - the cumulative absolute
+pixel index where each run ends - with each value implicit or carried separately. Both
+encodings store run lengths rather than absolute positions: binary REE stores the
+differences between consecutive end positions ([§5.3](#53-binary-ree-no-anti-aliasing)),
+and grayscale REE stores one value per run and every length but the last
+([§5.4](#54-grayscale-ree-anti-aliased)). For binary images where runs strictly alternate,
+run values are implicit, so only the lengths are stored.
 
 The split encoding (tag `0x02`) exploits the observation that in an anti-aliased
 print the AA gradient only exists within a narrow band along geometry edges -
@@ -83,7 +85,7 @@ nowhere to go: a decoder rejects a varint that continues past plane 3 (`ree.vari
 an encoder refuses to write one. The ten-byte maximum above applies to the varints a
 stream carries outside a plane array - `run_count`, `aa_pixel_count` and `escape_count`,
 whose values this revision bounds by `total_pixels + 1`. The practical consequence is a
-bound on the mask grid: a layer of more than 2²⁸ pixels cannot be run-end encoded, because
+bound on the mask grid: a layer of more than $2^{28}$ pixels cannot be run-end encoded, because
 a single run could need a five-byte length. The largest display this specification can
 carry is therefore 268 435 455 mask pixels, about 3.6× a 12K panel; a grid that wide is a
 v2 matter, not a v1 one.
@@ -101,7 +103,7 @@ Runs alternate in value, starting from `first_value`: run `i` carries `first_val
 
 **Stream format (as stored):**
 
-```
+```rust
 first_value : u8        - Value of the first run. 0x00 = black, 0xFF = white.
 run_count   : varint    - Number of runs (K). 0 = empty layer (all black).
 run_len_0   : varint    - Length in pixels of run 0.
@@ -130,7 +132,7 @@ from the end positions. The lengths are stored as significance planes
 ([§5.3.1](#531-significance-planes)), so a length's high byte does not sit between two
 noisy low bytes:
 
-```
+```rust
 write first_value as u8
 write run_count as varint
 prev = 0
@@ -144,7 +146,7 @@ write PLANES(lengths)
 
 The decoder reverses this:
 
-```
+```rust
 first_value = read_u8()
 run_count = read_varint()
 planes = read_planes()     // always present: four lengths, zero when nothing is stored
@@ -159,7 +161,7 @@ Absolute end positions are recovered by accumulating the stored lengths.
 
 **Decoding algorithm:**
 
-```
+```rust
 total_pixels = display_width_px × display_height_px
 first_value = read_u8()        // 0x00 or 0xFF
 run_count = read_varint()
@@ -188,7 +190,7 @@ stream of interleaved varints. The bytes of a varint are the least significant s
 bits first; byte `j` of every varint goes to plane `j`, and the four plane lengths
 are written ahead of the planes themselves:
 
-```
+```rust
 PLANES(n varints):
   plane_lengths : 4 × varint    - byte length of planes 0..3, 0 when empty
   plane bytes   : plane_0 ‖ plane_1 ‖ plane_2 ‖ plane_3
@@ -224,20 +226,23 @@ Used when pixels may have any 8-bit value (0-255).
 
 **Stream format:**
 
-```
+```rust
 run_count  : varint     - Number of runs. 0 = all black.
 values     : u8[run_count]        - the value of every run, in order
 lengths    : PLANES(run_count - 1) - the length of every run but the last
 ```
+
+The non-canonical `run_count == 0` form ends immediately after the `run_count`
+varint; it stores no values and no plane header.
 
 The final run's length is implicit: it ends at `total_pixels`, which the reader
 knows already.
 
 **Decoding algorithm:**
 
-```
+```rust
 run_count = read_varint()
-if run_count == 0: fill 0; return
+if run_count == 0: fill 0; return   // no values and no plane header follow
 values = read_bytes(run_count)
 planes = read_planes()     // always present: four lengths, zero when nothing is stored
 start = 0
@@ -290,7 +295,7 @@ output than full grayscale REE for AA prints at high resolutions.
 
 **Stream format:**
 
-```
+```rust
 tag                : u8 = 0x02
 binary_ree         : binary REE stream ([§5.3](#53-binary-ree-no-anti-aliasing)) for the thresholded mask
 aa_pixel_count     : varint    - number of AA pixels in the overlay
@@ -307,18 +312,19 @@ ones.
 
 **Decoding algorithm:**
 
-```
+```rust
 // Step 1: decode binary mask
 decode_binary_ree() → fill mask with 0 or 255
 
 // Step 2: decode AA overlay: every position, then every value
 aa_count = read_varint()
-if aa_count == 0: return   // pure binary, no AA pixels
+position_planes = read_planes()      // PLANES(aa_count), always present
+if aa_count == 0: return             // pure binary, no AA pixels
 
 pos = 0
 positions = []
 for i in 0..aa_count:
-    pos += read_varint()     // delta-encoded absolute pixel index
+    pos += position_planes.next_varint()   // delta-encoded absolute pixel index
     positions.push(pos)
 for i in 0..aa_count:
     mask[positions[i]] = read_u8()   // overwrite the thresholded value
@@ -344,8 +350,8 @@ complexity, AA settings, and zstd dictionary effectiveness.
 
 | Encoding | Per-layer REE overhead | Compressed LAYR (projected) | Notes |
 |----------|------------------------|------------------------------|-------|
-| Binary REE | Minimal (end positions only) | Small | No AA information at all. |
-| Grayscale REE | Per-run value byte overhead | Larger | Every pixel carries a u8 run value. |
+| Binary REE | Minimal (run lengths only) | Small | No AA information at all. |
+| Grayscale REE | Per-run value byte overhead | Larger | Every run carries a value byte. |
 | Split REE + sparse AA | Binary REE + sparse overlay | Substantially smaller than grayscale | Bulk as binary REE, edges as sparse overlay. |
 
 ### 5.6 Attached Encoding: Parity-Split REE + Attached AA (tag `0x03`)
@@ -367,7 +373,7 @@ reference encoder writes for the same pixels.
 
 **Stream format (as stored):**
 
-```
+```rust
 tag              : u8 = 0x03
 first_value      : u8                     - value of the core's first run: 0x00 or 0xFF
 run_count        : varint                 - runs in the thresholded core (K); 0 is the non-canonical all-black form
@@ -444,7 +450,7 @@ is refused (`ree.attach_count`, [§11.3](17-validation.md#113-layer-data-validat
 is stored when the next run arrives, because only then is the run known not to be the last.
 The overlay is decided from the same runs, and the two structures are one sequence:
 
-```
+```rust
 write 0x03 as u8
 write first_value as u8              // the core's first run's value
 write K as varint                    // the core's run count
@@ -470,14 +476,16 @@ write PLANES(the overlay's values)   // walk order: entry 0 as it is, then
 
 **Decoding algorithm:**
 
-```
+```rust
 first_value = read_u8()
 run_count = read_varint()
+core_runs = (run_count == 0) ? 1 : run_count   // non-canonical all-black form is one black run
+if run_count == 0: first_value = 0x00
 even = read_planes()               // always present: four lengths, zero when empty
 odd = read_planes()
 lengths = []
 last = [0, 0]                      // the last length each parity produced
-for j in 0..run_count-1:
+for j in 0..core_runs-1:
     parity = j % 2
     stored = (parity == 0 ? even : odd).next_varint()
     lengths[j] = (j < 2) ? stored : last[parity] + unzigzag(stored)
@@ -486,18 +494,19 @@ for j in 0..run_count-1:
 aa_pixel_count = read_varint()
 bits = read_bytes(ceil(run_count / 4))
 escape_count = read_varint()
+escape_planes = read_planes()      // PLANES(escape_count), always present
 pos = 0
 escapes = []
 for i in 0..escape_count:
-    pos += read_varint()           // delta-encoded absolute pixel index
+    pos += escape_planes.next_varint()   // delta-encoded absolute pixel index
     escapes.push(pos)
 values = read_planes()             // PLANES(aa_pixel_count); entry 0 is not a delta
 
 // Step 1: the core's runs, as binary REE walks them
 value = first_value
 start = 0
-for i in 0..run_count:
-    end = (i == run_count-1) ? total_pixels : start + lengths[i]
+for i in 0..core_runs:
+    end = (i == core_runs-1) ? total_pixels : start + lengths[i]
     fill_mask[start .. end] = value
     value = 255 - value            // toggle
     start = end
@@ -514,10 +523,14 @@ overlay_value():
 
 escape = 0
 start = 0
-for i in 0..run_count:
-    end = (i == run_count-1) ? total_pixels : start + lengths[i]
-    first = (bits[i >> 2] >> ((i & 3) * 2)) & 1
-    last = (bits[i >> 2] >> ((i & 3) * 2 + 1)) & 1
+for i in 0..core_runs:
+    end = (i == core_runs-1) ? total_pixels : start + lengths[i]
+    if run_count > 0:
+        first = (bits[i >> 2] >> ((i & 3) * 2)) & 1
+        last = (bits[i >> 2] >> ((i & 3) * 2 + 1)) & 1
+    else:
+        first = 0
+        last = 0
     if first: mask[start] = overlay_value()
     while escape < escape_count && escapes[escape] < end:
         assert start < escapes[escape] < end - 1   // strictly inside the run
@@ -535,7 +548,7 @@ pixels are `0, 6, 7, 10`: runs 0, 2 and 4 name `0`, `7` and `10` with their atta
 `6` - two pixels into run 2 - is the one escape, and the walk visits `0xC0`, `0x90`, `0x80`,
 `0xB0`. The stream is 33 bytes:
 
-```
+```text
 03 FF 05                   - tag, first_value 0xFF, K = 5
 02 00 00 00 01 06          - even_lengths: PLANES([1, zigzag(4-1) = 6])
 02 00 00 00 03 01          - odd_lengths:  PLANES([3, zigzag(2-3) = 1])
@@ -630,19 +643,19 @@ fixed trial-and-error values.
 
 **The Beer-Lambert cure model for MSLA:**
 
-The cure depth `Cd` achieved by exposure energy `E` is:
+The cure depth $C_d$ achieved by exposure energy $E$ is:
 
-```
-Cd = Dp × ln(E / Ec)
-```
+$$
+C_d = D_p \ln\!\left(\frac{E}{E_c}\right)
+$$
 
 Where:
-- **Dp** (`dp_um`): Penetration depth in microns - the depth at which UV
-  irradiance drops to 1/e (~37%) of the surface value. Higher Dp = deeper
+- **$D_p$** (`dp_um`): Penetration depth in microns - the depth at which UV
+  irradiance drops to $1/e$ (~37%) of the surface value. Higher $D_p$ = deeper
   curing per unit energy. Determined by resin chemistry and pigment load.
-- **Ec** (`ec_mj_cm2`): Critical exposure in mJ/cm² - the minimum energy
+- **$E_c$** (`ec_mj_cm2`): Critical exposure in mJ/cm² - the minimum energy
   required to reach the gel point (resin transitions from liquid to solid).
-- **E0** (`e0_mj_cm2`): Base energy in mJ/cm² - energy absorbed by the resin
+- **$E_0$** (`e0_mj_cm2`): Base energy in mJ/cm² - energy absorbed by the resin
   before polymerization begins (inhibition layer, oxygen, or dye effects).
 
 **Practical use cases:**
@@ -653,8 +666,8 @@ Where:
   fixed 50 μm layer data. When a `.lumen` file includes both a `VOXL` chunk
   ([§4.11](10-scene-chunks.md#411-voxl---embedded-scene-chunk)) and `cure_curve` parameters, Odyssey can re-slice the scene using the
   `dragonfruit-slicing-engine` Rust crate (the same engine that produced the
-  original file), then compute the correct exposure from the curve:  
-  `E_new = Ec × exp(Cd_new / Dp)`. No guesswork, no test prints. Without the
+  original file), then compute the correct exposure from the curve:
+  $E_{\text{new}} = E_c \exp(C_{d,\text{new}} / D_p)$. No guesswork, no test prints. Without the
   VOXL, the cure curve still helps validate that the existing exposure is
   appropriate for the given layer height.
 
@@ -665,7 +678,7 @@ Where:
   required first. Until then encoders MUST NOT emit variable-height `.lumen` files, and
   the cure curve's v1 role is limited to validating the exposure for the fixed layer
   height in use.
-- **Batch compensation:** Different resin batches have slightly different Dp/Ec.
+- **Batch compensation:** Different resin batches have slightly different $D_p/E_c$.
   A profile with measured batch parameters automatically corrects exposure
   without requiring re-slicing.
 - **Multi-resin blending:** If a multi-vat printer mixes two resins, the blended

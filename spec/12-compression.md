@@ -62,8 +62,9 @@ trained across the print generalizes to the entire print. If dictionary training
 with standard zstd, without a dictionary.
 
 Because a sector's frames may be compressed independently, one dictionary trained once for
-the print serves them all: every frame in the file agrees with `ZDIC.dict_id`, whatever
-sector or layer group it carries.
+the print serves them all: every frame that uses the dictionary reports `ZDIC.dict_id`,
+whatever sector or layer group it carries. A frame may instead be compressed without the
+dictionary and report dictionary ID `0` ([§4.8](09-layer-data.md#48-zdic---zstd-dictionary-chunk)).
 
 **Why frames instead of one frame per sector.** One frame over all of a sector's layers
 would compress marginally better, but a zstd frame cannot be decompressed partially. That
