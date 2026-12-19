@@ -44,7 +44,7 @@ struct Field {
 /// `layer_height_um` is not among them: it is never blended and never has a
 /// bottom form, so [`Pipeline::resolve`] takes it straight from META or the
 /// sector definition.
-const FIELDS: [Field; 13] = [
+const FIELDS: [Field; 16] = [
     Field {
         key: "exposure_ms",
         normal: "normal_exposure_ms",
@@ -130,6 +130,27 @@ const FIELDS: [Field; 13] = [
         interpolates: true,
     },
     Field {
+        key: "tilt_down_speed_deg_min",
+        normal: "tilt_down_speed_deg_min",
+        bottom: "bottom_tilt_down_speed_deg_min",
+        default: 0,
+        interpolates: true,
+    },
+    Field {
+        key: "tilt_up_speed_deg_min",
+        normal: "tilt_up_speed_deg_min",
+        bottom: "bottom_tilt_up_speed_deg_min",
+        default: 0,
+        interpolates: true,
+    },
+    Field {
+        key: "tilt_amount_pct",
+        normal: "tilt_amount_pct",
+        bottom: "bottom_tilt_amount_pct",
+        default: 0,
+        interpolates: true,
+    },
+    Field {
         key: "light_pwm",
         normal: "light_pwm",
         bottom: "bottom_light_pwm",
@@ -208,8 +229,8 @@ impl<'a> Pipeline<'a> {
         }
     }
 
-    /// The `resolved_timing` array: every sampled point as the sixteen-key
-    /// object the manifest publishes, sorted by `(layer, sector)`.
+    /// The `resolved_timing` array: every sampled point as the object the
+    /// manifest publishes, sorted by `(layer, sector)`.
     pub fn manifest(&self) -> Value {
         Value::Array(
             self.points()

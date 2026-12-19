@@ -416,6 +416,15 @@ pub struct VectorSpec<'a> {
     /// Write a second, identical `LTBL` chunk. Section 11.1 requires exactly one
     /// layer table, so this is the malformed shape that pins `presence.ltbl`.
     pub duplicate_ltbl: bool,
+    /// Write a second, identical `PROF` chunk (`presence.prof`).
+    pub duplicate_prof: bool,
+    /// Write a second, identical `LHAS` chunk (`presence.lhas`).
+    pub duplicate_lhas: bool,
+    /// Write a second, identical `VOXL` chunk (`presence.voxl`).
+    pub duplicate_voxl: bool,
+    /// `EXTD` chunks stored uncompressed. A normal `extds` entry is compressed
+    /// like the other small payloads; the clear `TILT` marker is not.
+    pub uncompressed_extds: Vec<(Vec<u8>, u32)>,
 }
 
 impl VectorSpec<'_> {
@@ -479,6 +488,10 @@ impl<'a> Default for VectorSpec<'a> {
             share_identical_overrides: true,
             head_padding: 0,
             duplicate_ltbl: false,
+            duplicate_prof: false,
+            duplicate_lhas: false,
+            duplicate_voxl: false,
+            uncompressed_extds: Vec::new(),
         }
     }
 }
@@ -520,6 +533,9 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
     ];
     if let Some(prof) = &spec.prof {
         chunks.push(Chunk::new(b"PROF", prof.clone()).compressed());
+        if spec.duplicate_prof {
+            chunks.push(Chunk::new(b"PROF", prof.clone()).compressed());
+        }
     }
     // Section 3 lists PROF before AUTH, and AUTH before the rest.
     if let Some(auth) = auth {
@@ -583,6 +599,9 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
     }
     if let Some(voxl) = &spec.voxl {
         chunks.push(Chunk::new(b"VOXL", voxl.clone()).compressed());
+        if spec.duplicate_voxl {
+            chunks.push(Chunk::new(b"VOXL", voxl.clone()).compressed());
+        }
     }
     for (payload, flags) in &spec.extds {
         chunks.push(
@@ -591,11 +610,15 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
                 .flags(*flags),
         );
     }
+    for (payload, flags) in &spec.uncompressed_extds {
+        chunks.push(Chunk::new(b"EXTD", payload.clone()).flags(*flags));
+    }
 
     // LTBL and LHAS, then the frames, so the table can name the LAYR chunks by
-    // directory index. A duplicate table (the malformed vector) takes a slot of
-    // its own, which the arithmetic here has to account for like any other chunk.
-    let layr_start = chunks.len() + 2 + usize::from(spec.duplicate_ltbl);
+    // directory index. Duplicate tables or hash chunks (the malformed vectors)
+    // take slots of their own, which the arithmetic here accounts for.
+    let layr_start =
+        chunks.len() + 2 + usize::from(spec.duplicate_ltbl) + usize::from(spec.duplicate_lhas);
     let entries = layer_entries(enc, layr_start, &points);
     chunks.push(Chunk::new(
         b"LTBL",
@@ -610,6 +633,9 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
         ));
     }
     chunks.push(Chunk::new(b"LHAS", payload::lhas(&enc.leaves)));
+    if spec.duplicate_lhas {
+        chunks.push(Chunk::new(b"LHAS", payload::lhas(&enc.leaves)));
+    }
     for frame in &enc.frames {
         chunks.push(Chunk::new(b"LAYR", payload::layr(&frame.bytes)));
     }

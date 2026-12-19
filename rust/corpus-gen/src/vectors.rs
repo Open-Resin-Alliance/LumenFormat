@@ -1,4 +1,4 @@
-//! The corpus: the sixteen valid vectors, the deliberate defects, and the manifest.
+//! The corpus: the eighteen valid vectors, the deliberate defects, and the manifest.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -1190,6 +1190,254 @@ milliseconds, so a fractional value is not a duration this format can express.",
         ),
     );
 
+    // presence.* duplicate single-instance chunks
+    let dup_prof = vector::build_vector(&VectorSpec {
+        name: "x-dup-prof",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 90, 255)]),
+        layers_per_chunk: 2,
+        prof: Some(payload::prof(
+            ProfSettings::default(),
+            ProfOverrides::default(),
+        )),
+        duplicate_prof: true,
+        ..Default::default()
+    })
+    .raw;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-prof-duplicate",
+            "The file carries two PROF chunks, while the profile chunk is a singleton.",
+            "presence.prof",
+            dup_prof,
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-lhas-duplicate",
+            "The file carries two LHAS chunks, while the hash tree chunk is a singleton.",
+            "presence.lhas",
+            vector::build_vector(&VectorSpec {
+                name: "x-dup-lhas",
+                description: "source",
+                display: (64, 48),
+                layers: vector::repeated(4, &[(0, 90, 255)]),
+                layers_per_chunk: 2,
+                duplicate_lhas: true,
+                ..Default::default()
+            })
+            .raw,
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-voxl-duplicate",
+            "The file carries two VOXL chunks, while the embedded scene chunk is a singleton.",
+            "presence.voxl",
+            vector::build_vector(&VectorSpec {
+                name: "x-dup-voxl",
+                description: "source",
+                display: (64, 48),
+                layers: vector::repeated(4, &[(0, 90, 255)]),
+                layers_per_chunk: 2,
+                voxl: Some(payload::voxl()),
+                duplicate_voxl: true,
+                ..Default::default()
+            })
+            .raw,
+        ),
+    );
+
+    // V1.1 tilt, printer and smart-kinematics checks.
+    let marker = tilt_marker();
+    let mut amount_extra = tilt_meta_extra();
+    amount_extra.retain(|(key, _)| *key != "tilt_amount_pct");
+    amount_extra.push(("tilt_amount_pct", Value::from(101)));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-amount-range",
+            "META.tilt_amount_pct is 101, outside the integer percentage range 0..=100.",
+            "tilt.amount_range",
+            tilt_source(amount_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let mut speed_extra = tilt_meta_extra();
+    speed_extra.retain(|(key, _)| *key != "tilt_down_speed_deg_min");
+    speed_extra.push(("tilt_down_speed_deg_min", Value::from(300.5)));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-speed-integer",
+            "META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute.",
+            "tilt.speed_integer",
+            tilt_source(speed_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let mut capability_extra = tilt_meta_extra();
+    capability_extra.retain(|(key, _)| *key != "printer");
+    capability_extra.push(("printer", obj!["uses_tilting_vat" => false]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-capability-flag",
+            "META carries active tilt fields while printer.uses_tilting_vat is false.",
+            "tilt.capability_flag",
+            tilt_source(capability_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-lrov-capability",
+            "An LROV override activates tilt while META.printer.uses_tilting_vat is false.",
+            "tilt.capability_flag",
+            tilt_source(
+                vec![("printer", obj!["uses_tilting_vat" => false])],
+                vec![Override {
+                    layer: 2,
+                    sector_id: 0,
+                    fields: vec![
+                        ("tilt_down_speed_deg_min", Value::from(300)),
+                        ("tilt_up_speed_deg_min", Value::from(600)),
+                        ("tilt_amount_pct", Value::from(100)),
+                    ],
+                }],
+                vec![marker.clone()],
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "printer-tilt-flag",
+            "META.printer.uses_tilting_vat is a string rather than a JSON boolean.",
+            "printer.tilt_flag",
+            tilt_source(
+                vec![("printer", obj!["uses_tilting_vat" => "yes"])],
+                Vec::new(),
+                Vec::new(),
+            )
+            .raw,
+        ),
+    );
+
+    let prof_tilt_flag = vector::build_vector(&VectorSpec {
+        name: "x-prof-tilt-flag",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 200, 255)]),
+        layers_per_chunk: 2,
+        prof: Some(payload::prof_with(
+            ProfSettings::default(),
+            ProfOverrides::default(),
+            &[("tilt_amount_pct", Value::from(100))],
+            &[("printer", obj!["uses_tilting_vat" => false])],
+        )),
+        ..Default::default()
+    })
+    .raw;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "prof-tilt-flag",
+            "PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false.",
+            "printer.tilt_flag",
+            prof_tilt_flag,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-smart-kinematics",
+            "META.smart_kinematics is the integer 1 rather than a JSON boolean.",
+            "meta.smart_kinematics",
+            tilt_source(
+                vec![("smart_kinematics", Value::from(1))],
+                Vec::new(),
+                Vec::new(),
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-missing",
+            "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
+            "extd.tilt_presence",
+            tilt_source(tilt_meta_extra(), Vec::new(), Vec::new()).raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-extra",
+            "The file carries a critical ORA TILT marker although no layer performs a tilt cycle.",
+            "extd.tilt_presence",
+            tilt_source(Vec::new(), Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let (bad_marker_payload, bad_marker_flags) = payload::extd(Extd {
+        ext_type: b"TILT",
+        ext_data: b"",
+        ext_version: 2,
+        vendor_id: 0,
+        critical: true,
+        flags_extra: 0,
+    });
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-marker",
+            "The ORA TILT marker declares ext_version 2 instead of 1.",
+            "extd.tilt_marker",
+            tilt_source(
+                tilt_meta_extra(),
+                Vec::new(),
+                vec![(bad_marker_payload, bad_marker_flags)],
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-duplicate",
+            "The file carries two ORA TILT markers, while at most one is allowed.",
+            "extd.tilt_marker",
+            tilt_source(tilt_meta_extra(), Vec::new(), vec![marker.clone(), marker]).raw,
+        ),
+    );
+
     // a chunk that claims to be sealed in a file that carries no AUTH at all
     let b = patch_chunk_flags(&binary_basic.raw, &binary_basic.layout, b"META", 0x10);
     emit(
@@ -1257,7 +1505,7 @@ fn prune(dir: &Path, written: &BTreeSet<PathBuf>, removed: &mut usize) {
 // valid vectors
 // --------------------------------------------------------------------------
 
-/// The sixteen valid vectors, in the order the manifest lists them.
+/// The eighteen valid vectors, in the order the manifest lists them.
 pub fn valid_vectors() -> Vec<Built> {
     vec![
         binary_basic(),
@@ -1276,6 +1524,8 @@ pub fn valid_vectors() -> Vec<Built> {
         previews(),
         embedded_scene(),
         extensions(),
+        tilting_vat(),
+        tilting_vat_idle(),
     ]
 }
 
@@ -1672,7 +1922,16 @@ fn print_profile() -> Built {
             display: (64, 48),
             layers: vector::repeated(4, &[(0, 150, 255)]),
             layers_per_chunk: 2,
-            prof: Some(payload::prof(ProfSettings::default(), ProfOverrides::default())),
+            prof: Some(payload::prof_with(
+                ProfSettings::default(),
+                ProfOverrides::default(),
+                &[
+                    ("tilt_down_speed_deg_min", Value::from(300)),
+                    ("tilt_up_speed_deg_min", Value::from(600)),
+                    ("tilt_amount_pct", Value::from(100)),
+                ],
+                &[("printer", obj!["uses_tilting_vat" => true])],
+            )),
             ..Default::default()
         },
         &CryptoSpec {
@@ -1870,9 +2129,115 @@ fn extensions() -> Built {
     })
 }
 
+/// 6 layers with an active vat tilt cycle, bottom tilt interpolation and an
+/// LROV tilt override; the required critical clear `TILT` marker is present.
+fn tilting_vat() -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "tilting-vat",
+        description: "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+        features: &[
+            "tilting-vat",
+            "tilt-cycle",
+            "tilt-marker",
+            "smart-kinematics",
+            "bottom-transition-blend",
+            "lrov-tilt-override",
+            "binary-ree",
+        ],
+        display: (64, 48),
+        layers: vector::repeated(6, &[(0, 120, 255)]),
+        layers_per_chunk: 3,
+        meta_extra: tilt_meta_extra(),
+        overrides: vec![Override {
+            layer: 2,
+            sector_id: 0,
+            fields: vec![
+                ("tilt_down_speed_deg_min", Value::from(200)),
+                ("tilt_up_speed_deg_min", Value::from(400)),
+                ("tilt_amount_pct", Value::from(50)),
+            ],
+        }],
+        uncompressed_extds: vec![tilt_marker()],
+        ..Default::default()
+    })
+}
+
+/// A tilting-vat printer whose tilt fields are partial (speeds set, amount 0):
+/// no tilt cycle is performed, so no TILT marker may be present.
+fn tilting_vat_idle() -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "tilting-vat-idle",
+        description: "Two layers on a declared tilting-vat printer with non-zero tilt speeds but zero travel: no tilt cycle is performed and no TILT marker is present.",
+        features: &[
+            "tilting-vat",
+            "no-tilt-cycle",
+            "no-tilt-marker",
+            "binary-ree",
+        ],
+        display: (64, 48),
+        layers: vector::repeated(2, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_extra: vec![
+            ("printer", obj!["uses_tilting_vat" => true]),
+            ("tilt_down_speed_deg_min", Value::from(300)),
+            ("tilt_up_speed_deg_min", Value::from(600)),
+            ("tilt_amount_pct", Value::from(0)),
+        ],
+        ..Default::default()
+    })
+}
+
 // --------------------------------------------------------------------------
 // helpers
 // --------------------------------------------------------------------------
+
+/// A plaintext file carrying the given META extras, overrides and markers.
+fn tilt_source(
+    meta_extra: Vec<(&'static str, Value)>,
+    overrides: Vec<Override<'static>>,
+    uncompressed_extds: Vec<(Vec<u8>, u32)>,
+) -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "x-tilt",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_extra,
+        overrides,
+        uncompressed_extds,
+        ..Default::default()
+    })
+}
+
+/// META extras for a conforming active tilt cycle.
+fn tilt_meta_extra() -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "printer",
+            obj!["name" => "Tilting test printer", "uses_tilting_vat" => true],
+        ),
+        ("smart_kinematics", Value::from(true)),
+        ("tilt_down_speed_deg_min", Value::from(300)),
+        ("tilt_up_speed_deg_min", Value::from(600)),
+        ("tilt_amount_pct", Value::from(100)),
+        ("bottom_tilt_down_speed_deg_min", Value::from(150)),
+        ("bottom_tilt_up_speed_deg_min", Value::from(300)),
+        ("bottom_tilt_amount_pct", Value::from(50)),
+    ]
+}
+
+/// The clear, uncompressed ORA-standard critical TILT marker.
+fn tilt_marker() -> (Vec<u8>, u32) {
+    payload::extd(Extd {
+        ext_type: b"TILT",
+        ext_data: b"",
+        ext_version: 1,
+        vendor_id: 0,
+        critical: true,
+        flags_extra: 0,
+    })
+}
 
 /// One entry of the invalid half of the manifest.
 struct Invalid<'a> {
