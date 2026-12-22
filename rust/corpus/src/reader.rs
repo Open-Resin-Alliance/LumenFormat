@@ -43,11 +43,11 @@ use crate::bytes::{at, u32_at, u64_at};
 use crate::container::{Chunk, COMPRESSED_TYPES, ENCRYPTED_FLAG, LAYR_HEADER_SIZE, SEALED_FLAG};
 use crate::content::{
     cure_curve_ok, has_nonzero_tilt, is_int, is_positive_number, is_uuid, materials_shape_ok,
-    meta_pwm_range_ok, meta_smart_kinematics_ok, meta_tilt_amount_range_ok,
-    meta_tilt_capability_ok, meta_tilt_speed_integer_ok, png_header_ok, printer_tilt_flag_ok,
-    printer_uses_tilting_vat_true, profile_tilt_flag_ok, pwm_range_ok, sector_material_index_ok,
-    sectors_shape_ok, sectors_time_integer, temperature_range_ok, tilt_amount_range_ok,
-    tilt_speed_integer_ok, time_fields_integer,
+    meta_pwm_range_ok, meta_simultaneous_tilt_lift_ok, meta_smart_kinematics_ok,
+    meta_tilt_amount_range_ok, meta_tilt_capability_ok, meta_tilt_speed_integer_ok, png_header_ok,
+    printer_tilt_flag_ok, printer_uses_tilting_vat_true, profile_tilt_flag_ok, pwm_range_ok,
+    sector_material_index_ok, sectors_shape_ok, sectors_time_integer, temperature_range_ok,
+    tilt_amount_range_ok, tilt_speed_integer_ok, time_fields_integer,
 };
 use crate::crypto::{
     argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock, KeyRecovery,

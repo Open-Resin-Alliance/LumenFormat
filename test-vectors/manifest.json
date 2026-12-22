@@ -870,6 +870,16 @@
     },
     {
       "base_vector": null,
+      "description": "META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean.",
+      "expected_failure": "meta.simultaneous_tilt_lift",
+      "file": "invalid/meta-simultaneous-tilt-lift.lumen",
+      "file_sha256": "aebfae78485aceffd3144b7b79386d2afcd4988a113ac623d14a341dc6d92df2",
+      "file_size": 853,
+      "name": "meta-simultaneous-tilt-lift",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
       "description": "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
       "expected_failure": "extd.tilt_presence",
       "file": "invalid/extd-tilt-missing.lumen",
@@ -1156,6 +1166,16 @@
       "file_sha256": "fb5957ce23c8210fc3f80d54b286d9f434f4a28a35c8049cbc94b1e5b577509b",
       "file_size": 853,
       "name": "meta-temperature-range",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds.",
+      "expected_failure": "meta.time_integer",
+      "file": "invalid/meta-heat-soak-fractional.lumen",
+      "file_sha256": "0aedd1c3cdbdd5832a83a24b9045b0c4ca14a41b964947eee371e05b08f4190e",
+      "file_size": 861,
+      "name": "meta-heat-soak-fractional",
       "strict_only": false
     },
     {
@@ -6646,7 +6666,7 @@
     {
       "chunk_count": 8,
       "chunk_payload_sha256": {
-        "PROF": "224fd0bb3caf612f5634922c859ce2b19781aab12ff241c08e69c48b98d36054"
+        "PROF": "0bab58099dc00374f8f72d484c5d4411a3f429aa35864e1e12b406306f89b9e0"
       },
       "crypto": {
         "argon2": {
@@ -6669,7 +6689,7 @@
         "dict_size": 0,
         "present": false
       },
-      "dir_offset": 1504,
+      "dir_offset": 1520,
       "display_height_px": 48,
       "display_width_px": 64,
       "features": [
@@ -6683,8 +6703,8 @@
         "aes-256-gcm"
       ],
       "file": "valid/print-profile.lumen",
-      "file_sha256": "23d4e45c514b8a81cb6f81939466edaf0880952d029855c72e7de473505d1140",
-      "file_size": 1768,
+      "file_sha256": "c03f301a7d829228151535d246f403ed529316b44b0a3ab947a34601ea9254d3",
+      "file_size": 1784,
       "header_flags": 8,
       "layer_height_um": 50,
       "layers": [
@@ -6892,8 +6912,8 @@
         }
       ],
       "total_layers": 4,
-      "total_uncompressed_size": 2517,
-      "trailer_crc32c": "0x49F5B3F1"
+      "total_uncompressed_size": 2595,
+      "trailer_crc32c": "0xA802D139"
     },
     {
       "chunk_count": 10,
@@ -8402,13 +8422,13 @@
           "783e1e8bbcc448b825a1eb4adaa3807bf966ad2e7674bb96e6a8657ccbabdfc6"
         ]
       },
-      "description": "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+      "description": "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, simultaneous_tilt_lift, chamber and vat temperatures with heat-soak waits before layer 0, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
       "dict": {
         "dict_id": 0,
         "dict_size": 0,
         "present": false
       },
-      "dir_offset": 955,
+      "dir_offset": 1027,
       "display_height_px": 48,
       "display_width_px": 64,
       "features": [
@@ -8416,13 +8436,15 @@
         "tilt-cycle",
         "tilt-marker",
         "smart-kinematics",
+        "simultaneous-tilt-lift",
+        "heat-soak",
         "bottom-transition-blend",
         "lrov-tilt-override",
         "binary-ree"
       ],
       "file": "valid/tilting-vat.lumen",
-      "file_sha256": "367569952b919b6f54011f071a6a9fcdc905e7cb8ce195030114636ec09f06f5",
-      "file_size": 1219,
+      "file_sha256": "42642d8ced3ba0dbf9cdccc7e39950720f1d63b9a146934bd87e7558ae5dcf41",
+      "file_size": 1291,
       "header_flags": 0,
       "layer_height_um": 50,
       "layers": [
@@ -8693,8 +8715,8 @@
         }
       ],
       "total_layers": 6,
-      "total_uncompressed_size": 1268,
-      "trailer_crc32c": "0xBF705CF4"
+      "total_uncompressed_size": 1438,
+      "trailer_crc32c": "0xF65E0DCB"
     },
     {
       "chunk_count": 5,
