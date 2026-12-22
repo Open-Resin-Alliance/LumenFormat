@@ -862,6 +862,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check("printer.tilt_flag", printer_tilt_flag_ok(&meta));
     checks.check("meta.smart_kinematics", meta_smart_kinematics_ok(&meta));
     checks.check(
+        "meta.simultaneous_tilt_lift",
+        meta_simultaneous_tilt_lift_ok(&meta),
+    );
+    checks.check(
         "meta.required_fields",
         REQUIRED_META_FIELDS
             .iter()

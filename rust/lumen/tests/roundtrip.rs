@@ -571,6 +571,11 @@ fn tilting_vat_encoder_emits_the_critical_tilt_marker() {
         ..Default::default()
     });
     tilting.smart_kinematics = Some(true);
+    tilting.simultaneous_tilt_lift = Some(true);
+    tilting.timing.chamber_temperature_c = Some(30.0);
+    tilting.timing.vat_temperature_c = Some(28.0);
+    tilting.timing.chamber_heat_soak_wait_ms = Some(300000);
+    tilting.timing.vat_heat_soak_wait_ms = Some(120000);
     tilting.timing.tilt_down_speed_deg_min = Some(300);
     tilting.timing.tilt_up_speed_deg_min = Some(600);
     tilting.timing.tilt_amount_pct = Some(100);
@@ -597,6 +602,9 @@ fn tilting_vat_encoder_emits_the_critical_tilt_marker() {
     assert!(!markers[0].encrypted);
 
     assert_eq!(file.meta().smart_kinematics, Some(true));
+    assert_eq!(file.meta().simultaneous_tilt_lift, Some(true));
+    assert_eq!(file.meta().timing.chamber_heat_soak_wait_ms, Some(300000));
+    assert_eq!(file.meta().timing.vat_heat_soak_wait_ms, Some(120000));
     let bottom = file.timing_for(0, 0).expect("bottom timing");
     assert!(bottom.performs_tilt_cycle());
     assert_eq!(bottom.tilt_down_speed_deg_min, 150);

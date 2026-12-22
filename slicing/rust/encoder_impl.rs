@@ -584,7 +584,7 @@ mod tests {
     fn tilt_settings_emit_the_capability_marker_and_kinematics() {
         let mut job = test_job(None);
         job.metadata_json = strict_metadata(
-            r#","tiltAmountPct":100,"tiltDownSpeedDegMin":300,"tiltUpSpeedDegMin":600,"smartKinematics":true"#,
+            r#","tiltAmountPct":100,"tiltDownSpeedDegMin":300,"tiltUpSpeedDegMin":600,"smartKinematics":true,"simultaneousTiltLift":true,"chamberTemperatureC":30,"vatTemperatureC":28,"chamberHeatSoakWaitSec":300,"vatHeatSoakWaitSec":120"#,
         );
         let bytes = slice_one_layer(&job);
         let file = LumenFile::open(&bytes, lumen::validate::Level::Strict)
@@ -600,6 +600,9 @@ mod tests {
         assert_eq!(file.meta().timing.tilt_down_speed_deg_min, Some(300));
         assert_eq!(file.meta().timing.tilt_up_speed_deg_min, Some(600));
         assert_eq!(file.meta().smart_kinematics, Some(true));
+        assert_eq!(file.meta().simultaneous_tilt_lift, Some(true));
+        assert_eq!(file.meta().timing.chamber_heat_soak_wait_ms, Some(300000));
+        assert_eq!(file.meta().timing.vat_heat_soak_wait_ms, Some(120000));
         assert!(file.extensions().iter().any(|ext| ext.is_tilt_marker()));
     }
 

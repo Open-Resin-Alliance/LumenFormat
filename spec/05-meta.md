@@ -73,6 +73,9 @@ Human-readable print parameters as a single JSON object.
   // Omitted or null = printer default (unheated)
   "chamber_temperature_c": 30.0,
   "vat_temperature_c": 28.0,
+  // Optional heat-soak holds before layer 0, in milliseconds; 0 = no extra hold
+  "chamber_heat_soak_wait_ms": 300000,
+  "vat_heat_soak_wait_ms": 120000,
 
   // Resin working curve - experimental, for future physics-based exposure
   // calculation by Odyssey firmware. If omitted, the printer falls back to
@@ -129,6 +132,10 @@ Human-readable print parameters as a single JSON object.
 
   // Format-wide opt-in for closed-loop sensor adaptation; false = execute verbatim
   "smart_kinematics": false,
+
+  // Run vat tilt down with platform lift, and tilt up with retract, when true.
+  // False or absent = the fixed sequential order in "Layer motion order".
+  "simultaneous_tilt_lift": false,
 
   // Scale compensation (percent)
   "scale_compensation_pct": { "x": 0.0, "y": 0.0, "z": 0.0 },
@@ -226,7 +233,8 @@ lift and retract:
   [§11.2](17-validation.md#112-semantic-validation), [§4.12](10-scene-chunks.md#412-extd---extension-chunk)).
   The marker is a refusal guard and carries no parameters of its own.
 
-**Layer motion order.** A layer or sector cycle runs in this fixed order:
+**Layer motion order.** By default a layer or sector cycle runs in this fixed order; the
+`simultaneous_tilt_lift` option below changes steps 3-4 and 6-7 to run concurrently:
 
 1. `wait_time_before_cure_ms`, then expose the layer.
 2. `wait_time_after_cure_ms`.
@@ -244,6 +252,32 @@ So a cycle that uses both mechanisms runs tilt down, platform up, platform down,
 with `wait_time_after_lift_ms` held at the point of maximum gap between the print and the
 release layer. The `bottom_*` wait fields follow the same placement on bottom layers.
 
+**Simultaneous tilt and platform motion.** `simultaneous_tilt_lift` is an optional top-level
+META boolean, default `false`, and like `smart_kinematics` it is file-wide and not part of
+`META.sectors`, `LROV` or `PROF.settings`. When it is `true` and a cycle performs both a
+tilt cycle and platform motion, the separation moves start together - vat tilt down and
+platform lift begin at the same instant - and the return moves start together after the
+wait - platform retract and vat tilt up begin at the same instant. Each mechanism still
+follows its own segment order and speeds; the two run concurrently. `wait_time_after_lift_ms`
+still begins at maximum separation, once both separation moves have completed, and both
+return moves must finish before the next layer's cycle begins. If only one mechanism is
+performed, the motion is unchanged. A printer that cannot drive the two mechanisms
+concurrently MUST refuse a file that requests this mode rather than serialize the motions.
+When the field is `false` or absent, the fixed sequential order above applies.
+
+**Thermal settings.** `chamber_temperature_c` and `vat_temperature_c` are optional target
+temperatures in Celsius for the chamber and resin vat. `chamber_heat_soak_wait_ms` and
+`vat_heat_soak_wait_ms` are optional whole-millisecond heat-soak holds for those zones,
+default `0`. The soak waits are print-initialization settings, not per-layer timing: they
+are read once from META (or from `PROF.settings` as profile defaults when a profile
+supplies them), take no `bottom_*` form, do not interpolate, and are not overridden by
+`META.sectors` entries or `LROV` payloads. Before layer 0 begins, each zone whose target
+is present is brought to that target and then held at it for its soak wait; layer 0's
+`wait_time_before_cure_ms` and exposure begin only after every requested zone's soak is
+complete. If a zone's target temperature is absent or `null`, its soak wait is not
+performed. The soak waits are separate from `wait_time_before_cure_ms`, which remains a
+per-layer pause.
+
 **Smart kinematics.** `smart_kinematics` is an optional top-level boolean, default `false`.
 When `true`, firmware with compatible closed-loop sensors MAY shorten or replace a resolved
 wait or a separation move using sensor feedback, with the file's resolved values as upper
@@ -257,7 +291,7 @@ under that vendor's `vendor_id` (for example Prusa Research's `0x5250`), not in 
 `smart_kinematics` is `false` or absent, firmware MUST execute the resolved waits and motion
 in full; a printer without compatible sensors executes them in full when the flag is `true`.
 The flag is file-wide: it is not a timing field and `META.sectors` or `LROV` cannot override
-it.
+it. `simultaneous_tilt_lift` is likewise file-wide and not a timing field.
 
 **Field resolution for readers:**
 
@@ -265,6 +299,9 @@ it.
 2. Apply bottom/transition blending over the ranges that sector resolves with: layers in its bottom range use bottom-prefixed values; layers in its transition range interpolate between bottom and normal values ([§8](14-layer-timing.md#8-per-layer-settings-model) defines the formula and which fields participate).
 3. If the `(layer, sector)` pair's layer table entry carries a non-zero `first_lrov`, apply the fields that `LROV` chunk holds ([§4.5](08-print-control.md#45-lrov---layer-override-chunk)).
 4. **Absent fields.** A field that META does not carry, that the sector's `META.sectors` entry does not supply for the sector and that the pair's `LROV` chunk does not override, resolves to `0` for a distance, speed, duration or tilt amount - a segment, tilt or pause that is not performed - and to `255` for `light_pwm`. Absent does not mean "whatever the implementation usually does": two readers must resolve the same file to the same numbers, so an encoder that leaves a field out is asking for zero. The one exception is a `bottom_*` field that has a normal counterpart: an absent one is not zero but the value its normal counterpart resolves to - for the interpolatable fields because the bottom and transition ranges blend the two forms of one quantity, and for `bottom_light_pwm` because the lamp does not go dark merely because the bottom variant was omitted. The layer counts have no bottom-prefixed counterpart (`bottom_layer_count` names the count itself) and are required in every base that resolves them. So an absent `bottom_lift_slow_distance_um` equals the resolved `lift_slow_distance_um` - not `0`, which would print the bottom layers with no peel at all - while an absent `lift_slow_distance_um` itself is `0`, because nothing else can supply it. A field with no meaning to zero is not in this class, and is absent rather than zero when META does not carry it: `chamber_temperature_c` and `vat_temperature_c` are targets the printer uses or does not, and the `cure_curve` is either present or not.
+
+The heat-soak waits, `smart_kinematics` and `simultaneous_tilt_lift` are not per-layer fields
+and are outside this resolution: they are read from META once ([§4.2](#42-meta---metadata-chunk)).
 
 See [§8](14-layer-timing.md#8-per-layer-settings-model) for the complete layer timing pipeline.
 

@@ -111,6 +111,9 @@ under `presence.prof` ([§11](17-validation.md#11-reader-validation-requirements
     // Temperature control - target temperatures in Celsius (optional)
     "chamber_temperature_c": 30.0,
     "vat_temperature_c": 28.0,
+    // Optional heat-soak holds before layer 0, in milliseconds
+    "chamber_heat_soak_wait_ms": 300000,
+    "vat_heat_soak_wait_ms": 120000,
 
     // Resin working curve - experimental ([§5.8](11-layer-encoding.md#58-resin-working-curve-experimental)). If omitted, printer falls back
     // to traditional exposure-time model.
@@ -167,7 +170,9 @@ under `presence.prof` ([§11](17-validation.md#11-reader-validation-requirements
 - When both META and PROF are present, META is authoritative for this print job.
   PROF is the reusable template that MAY have been used to produce META, but
   META may diverge (e.g., if the user tweaked exposure for this specific print).
-- `smart_kinematics` is a META-level, file-wide opt-in and is not part of `PROF.settings`.
+- `smart_kinematics` and `simultaneous_tilt_lift` are META-level, file-wide options and are
+  not part of `PROF.settings`. The heat-soak waits may appear in `PROF.settings` as profile
+  defaults; as in META they apply only when the matching temperature target is present.
   `PROF.printer.uses_tilting_vat` describes the mechanism of the printer the profile targets;
   when a profile carries a printer definition and non-zero tilt values in its `settings`,
   it is `true`.

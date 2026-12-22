@@ -9,7 +9,8 @@
 LUMEN is the Open Resin Alliance's open print file format for resin (MSLA) 3D printing:
 run-end encoded layer masks in independently compressed zstd frames, human-inspectable JSON
 metadata in typed chunks, multi-material sectors, per-layer settings, optional tilting-vat
-motion and sensor-adaptive kinematics, and optional authenticated encryption. It is the
+motion, simultaneous tilt and platform motion, thermal heat-soak waits, sensor-adaptive
+kinematics, and optional authenticated encryption. It is the
 native output format of the **DragonFruit** slicer and the print format **Odyssey** firmware
 consumes through its **Orion** frontend.
 
@@ -158,7 +159,7 @@ independently of the specification's own encoder:
 | Path | Contents |
 |------|----------|
 | `valid/*.lumen` | 18 files a conforming reader must accept, each pinning the structures it contains |
-| `invalid/*.lumen` | 133 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
+| `invalid/*.lumen` | 135 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
 | `manifest.json` | Golden data for every vector: sizes, offsets, the layer table, each `LAYR` chunk's frame, per-layer hashes, Merkle root, CRC-32C, the timing a conforming reader must resolve for a sample of `(layer, sector)` points, and the credentials for encrypted vectors |
 | [`rust/corpus-gen/`](rust/corpus-gen/) | `make_vectors`: reference encoder that regenerates the corpus from the specification |
 | [`rust/corpus/`](rust/corpus/) | `verify_vectors`: independent reader and validator, sharing no code with the generator. `cross_check` runs it against files the reference crate wrote |

@@ -365,6 +365,12 @@ pub fn meta_smart_kinematics_ok(meta: &Value) -> bool {
         .is_none_or(|value| value.is_boolean())
 }
 
+/// §4.2: META.simultaneous_tilt_lift, when present, is a JSON boolean.
+pub fn meta_simultaneous_tilt_lift_ok(meta: &Value) -> bool {
+    meta.get("simultaneous_tilt_lift")
+        .is_none_or(|value| value.is_boolean())
+}
+
 /// §4.2: PROF.printer.uses_tilting_vat is a boolean when present, and when a
 /// profile carries a printer definition, non-zero settings tilt fields require
 /// it to be true.

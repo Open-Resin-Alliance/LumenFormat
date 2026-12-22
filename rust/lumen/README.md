@@ -217,7 +217,8 @@ Implemented: the container (§3), every chunk type (§4), binary, grayscale and
 split REE (§5), the zstd block and dictionary strategy (§6), the sector model
 (§7), the layer timing pipeline (§8), authenticated encryption with Argon2id
 password wrapping and X25519 machine binding (§9), the V1.1 tilting-vat
-settings and critical clear `TILT` marker (§4.2, §4.12), and the checks of §11.
+settings, simultaneous tilt/lift motion, heat-soak waits and critical clear `TILT`
+marker (§4.2, §4.12), and the checks of §11.
 
 Deliberately not implemented, with reasons:
 

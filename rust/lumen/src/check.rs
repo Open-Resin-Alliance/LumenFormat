@@ -120,6 +120,8 @@ pub enum Check {
     PrinterTiltFlag,
     /// `META.smart_kinematics` is present but not a boolean.
     MetaSmartKinematics,
+    /// `META.simultaneous_tilt_lift` is present but not a boolean.
+    MetaSimultaneousTiltLift,
 
     // -- group: prof (section 4.3) -----------------------------------------
     /// `profile_type` is not one of `material`, `printer`, `combined`.
@@ -365,6 +367,7 @@ impl Check {
             TiltCapabilityFlag => "tilt.capability_flag",
             PrinterTiltFlag => "printer.tilt_flag",
             MetaSmartKinematics => "meta.smart_kinematics",
+            MetaSimultaneousTiltLift => "meta.simultaneous_tilt_lift",
             ProfProfileType => "prof.profile_type",
             ProfProfileIdentity => "prof.profile_identity",
             ProfSettingsTimeInteger => "prof.settings_time_integer",

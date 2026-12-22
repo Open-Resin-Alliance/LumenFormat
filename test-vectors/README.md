@@ -136,13 +136,13 @@ layer 2 and sector 1's own ends at layer 5.
 | `encrypted-password` | 32 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM: an Argon2id-wrapped session key, a sealed dictionary and metadata, and two LAYR chunks whose frames are sealed one by one under the directory index of the chunk that carries each. |
 | `encrypted-machine` | 4 | 1 | ChaCha20-Poly1305, machine binding | Machine-mode ChaCha20-Poly1305 with three recipient entries: a foreign machine, a decoy entry for our own fingerprint whose ephemeral key is the low-order point, and the real entry. A reader that unwraps the decoy without rejecting the all-zero shared secret recovers a different session key and cannot decrypt the file. |
 | `encrypted-both` | 6 | 6 | AES-256-GCM, password, machine binding | Both wrapping modes set in one AUTH chunk, with two sectors whose frames are sealed one by one, each under the directory index of the chunk that carries it. |
-| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, a settings block reusing META's field names (including the experimental cure curve and V1.1 tilt fields), and a tilting-vat printer definition. |
+| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, a settings block reusing META's field names (including the experimental cure curve, V1.1 tilt fields and heat-soak waits), and a tilting-vat printer definition. |
 | `layer-overrides` | 10 | 2 | - | Ten layers of one sector with four LROV chunks: one layer with a delta of its own, a range of three whose middle layer carries one field more - so its neighbours share one chunk and it cannot - and a second range of three whose delta is identical on every layer, which is one chunk named by all three. An entry names one chunk or none, so nothing folds: the middle layer resolves from its own set while its neighbours resolve from the shared one. |
 | `lrov-per-pair` | 5 | 1 | - | Five layers of one sector whose three overridden layers carry the very same delta, written as one chunk per pair. Sharing an override chunk is the encoder's choice rather than a rule, so a file that names a different chunk for every pair - and no chunk twice - has to keep working: a reader applies what each entry names either way. |
 | `previews` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with two PREV chunks: a large preview in the clear and a sealed icon. Preview sealing is optional even when the file is encrypted, so both forms are valid in the same file. |
 | `embedded-scene` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed VOXL chunk: the scene bytes are copied in and must come back out unchanged, while LUMEN itself never parses them. |
 | `extensions` | 4 | 2 | - | Two non-critical EXTD chunks - one reserved ORA type code and one vendor extension whose vendor id is unregistered, which section 4.12.1 permits - exercising the frame, the vendor id and critical flag bit, and the rule that readers skip extensions they do not implement. |
-| `tilting-vat` | 6 | 2 | - | Six layers with an active tilting-vat cycle: independent down and up tilt speeds, bottom tilt values blended through the transition layer, `smart_kinematics` true, `printer.uses_tilting_vat` true, one LROV override changing tilt on layer 2, and the required clear critical ORA `TILT` marker. |
+| `tilting-vat` | 6 | 2 | - | Six layers with an active tilting-vat cycle: independent down and up tilt speeds, `simultaneous_tilt_lift` true, chamber and vat temperature targets with heat-soak waits, bottom tilt values blended through the transition layer, `smart_kinematics` true, `printer.uses_tilting_vat` true, one LROV override changing tilt on layer 2, and the required clear critical ORA `TILT` marker. |
 | `tilting-vat-idle` | 2 | 1 | - | A declared tilting-vat printer with non-zero tilt speeds but zero tilt amount: no tilt cycle is performed, so no `TILT` marker is present. |
 
 ## Invalid vectors
@@ -224,6 +224,7 @@ layer 2 and sector 1's own ends at layer 5.
 | `printer-tilt-flag` | META.printer.uses_tilting_vat is a string rather than a JSON boolean. | `printer.tilt_flag` |
 | `prof-tilt-flag` | PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false. | `printer.tilt_flag` |
 | `meta-smart-kinematics` | META.smart_kinematics is the integer 1 rather than a JSON boolean. | `meta.smart_kinematics` |
+| `meta-simultaneous-tilt-lift` | META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean. | `meta.simultaneous_tilt_lift` |
 | `extd-tilt-missing` | The file performs a vat tilt cycle but carries no critical ORA TILT marker. | `extd.tilt_presence` |
 | `extd-tilt-extra` | The file carries a critical ORA TILT marker although no layer performs a tilt cycle. | `extd.tilt_presence` |
 | `extd-tilt-marker` | The ORA TILT marker declares ext_version 2 instead of 1. | `extd.tilt_marker` |
@@ -254,6 +255,7 @@ layer 2 and sector 1's own ends at layer 5.
 | `meta-materials-shape` | META.materials is an empty array. | `meta.materials_shape` |
 | `meta-cure-curve` | META.cure_curve.dp_um is zero. | `meta.cure_curve` |
 | `meta-temperature-range` | META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120. | `meta.temperature_range` |
+| `meta-heat-soak-fractional` | META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds. | `meta.time_integer` |
 | `prof-settings-time-integer` | PROF.settings.wait_time_before_cure_ms is 500.5, not a whole number of milliseconds. | `prof.settings_time_integer` |
 | `ltbl-version` | LTBL.table_version is 2, which no reader implements. | `ltbl.version` |
 | `ltbl-entry-size` | LTBL.entry_size is 27, below the 28-byte v1 entry. | `ltbl.entry_size` |

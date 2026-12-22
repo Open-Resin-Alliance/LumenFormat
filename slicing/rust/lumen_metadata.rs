@@ -33,7 +33,7 @@ use crate::types::SliceJobV3;
 
 use super::lumen_types::{
     DEFAULT_LAYERS_PER_CHUNK, DEFAULT_TAG_PROBE, DEFAULT_ZSTD_LEVEL, ENCODER_NAME,
-    SMART_KINEMATICS_PATH, USES_TILTING_VAT_PATH,
+    SIMULTANEOUS_TILT_LIFT_PATH, SMART_KINEMATICS_PATH, USES_TILTING_VAT_PATH,
 };
 
 /// LUMEN's `META` requires these ten fields to be present (section 11.2), so every
@@ -421,6 +421,7 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
     .any(|value| value > 0);
     let uses_tilting_vat = values.boolean_at(USES_TILTING_VAT_PATH) || tilt_requested;
     let smart_kinematics = values.boolean_at(SMART_KINEMATICS_PATH);
+    let simultaneous_tilt_lift = values.boolean_at(SIMULTANEOUS_TILT_LIFT_PATH);
 
     let light_pwm = pwm_from_percent(values.number("projectorPwmPercent").unwrap_or(0.0));
     if light_pwm > 0 {
@@ -442,6 +443,14 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
     // `cure_curve` is deliberately never set: it is an object, not a settings field.
     timing.chamber_temperature_c = values.number("chamberTemperatureC");
     timing.vat_temperature_c = values.number("vatTemperatureC");
+    timing.chamber_heat_soak_wait_ms = values
+        .number("chamberHeatSoakWaitSec")
+        .map(ms_from_sec)
+        .filter(|wait| *wait > 0);
+    timing.vat_heat_soak_wait_ms = values
+        .number("vatHeatSoakWaitSec")
+        .map(ms_from_sec)
+        .filter(|wait| *wait > 0);
 
     // Scale compensation, one axis per field and the three written together. A page
     // whose three values are all zero - the default, and all the page can say while
@@ -525,6 +534,7 @@ pub fn build(job: &SliceJobV3) -> Result<LumenMetadata, SlicerV3Error> {
         anti_aliasing: Some(anti_aliasing),
         scale_compensation_pct,
         smart_kinematics: smart_kinematics.then_some(true),
+        simultaneous_tilt_lift: simultaneous_tilt_lift.then_some(true),
         slicer: Some(Slicer {
             name: Some("DragonFruit".to_string()),
             version: Some(env!("CARGO_PKG_VERSION").to_string()),

@@ -58,3 +58,7 @@ pub const USES_TILTING_VAT_PATH: &str = "lumen.usesTiltingVat";
 /// `lumen.smartKinematics`: the format-wide opt-in for sensor-adaptive waits
 /// and separation moves.
 pub const SMART_KINEMATICS_PATH: &str = "lumen.smartKinematics";
+
+/// `lumen.simultaneousTiltLift`: whether vat tilt and platform lift/retract
+/// run concurrently.
+pub const SIMULTANEOUS_TILT_LIFT_PATH: &str = "lumen.simultaneousTiltLift";

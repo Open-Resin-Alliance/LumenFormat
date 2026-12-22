@@ -157,6 +157,12 @@ pub struct Timing {
     /// Vat target temperature in Celsius.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub vat_temperature_c: Option<f64>,
+    /// Chamber heat-soak hold before layer 0, in milliseconds (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub chamber_heat_soak_wait_ms: Option<u32>,
+    /// Vat heat-soak hold before layer 0, in milliseconds (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub vat_heat_soak_wait_ms: Option<u32>,
 
     /// Experimental resin working curve.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -216,6 +222,8 @@ impl Timing {
             "bottom_light_pwm",
             "chamber_temperature_c",
             "vat_temperature_c",
+            "chamber_heat_soak_wait_ms",
+            "vat_heat_soak_wait_ms",
             "cure_curve",
         ]
     }
@@ -438,6 +446,9 @@ pub struct Meta {
     /// File-wide opt-in for closed-loop sensor adaptation (v1.1).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub smart_kinematics: Option<bool>,
+    /// File-wide option to run vat tilt and platform lift/retract concurrently (v1.1).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub simultaneous_tilt_lift: Option<bool>,
     /// Anti-aliasing settings, informational.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub anti_aliasing: Option<AntiAliasing>,

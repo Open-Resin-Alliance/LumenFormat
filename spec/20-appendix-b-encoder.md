@@ -90,9 +90,11 @@ The integration, as the engine's traits are actually implemented:
   height as the slow retract, a light-off delay as the pause after the cure - maps field
   for field onto §8's model. The v1.1 optional fields map from `lumen.tiltAmountPct`,
   `lumen.tiltDownSpeedDegMin`, `lumen.tiltUpSpeedDegMin` and their bottom-layer
-  counterparts; a positive tilt value raises `printer.uses_tilting_vat`, and
-  `lumen.smartKinematics` sets `smart_kinematics`. The reference writer adds the critical
-  `TILT` marker itself when a resolved layer performs a tilt cycle (§4.12).
+  counterparts; a positive tilt value raises `printer.uses_tilting_vat`,
+  `lumen.smartKinematics` sets `smart_kinematics`, and `lumen.simultaneousTiltLift` sets
+  `simultaneous_tilt_lift`. `lumen.chamberHeatSoakWaitSec` and `lumen.vatHeatSoakWaitSec`
+  map to the matching heat-soak waits in whole milliseconds. The reference writer adds the
+  critical `TILT` marker itself when a resolved layer performs a tilt cycle (§4.12).
 - `lumen_preview::export_preview_png` fits the exporter's 1600×960 capture into the
   role-1 box of §4.6 (400×300) and the encoder writes it as one `PREV` chunk, which is
   what gives a `.lumen` file a thumbnail in a file manager.

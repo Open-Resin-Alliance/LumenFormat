@@ -1385,6 +1385,17 @@ milliseconds, so a fractional value is not a duration this format can express.",
         &invalid_dir,
         &mut manifest_invalid,
         Invalid::new(
+            "meta-simultaneous-tilt-lift",
+            "META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean.",
+            "meta.simultaneous_tilt_lift",
+            plain_meta_file(vec![("simultaneous_tilt_lift", Value::from(1))], vec![]),
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
             "extd-tilt-missing",
             "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
             "extd.tilt_presence",
@@ -1790,6 +1801,20 @@ milliseconds, so a fractional value is not a duration this format can express.",
             "META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120.",
             "meta.temperature_range",
             plain_meta_file(vec![("chamber_temperature_c", Value::from(121.0))], vec![]),
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-heat-soak-fractional",
+            "META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds.",
+            "meta.time_integer",
+            plain_meta_file(
+                vec![("vat_heat_soak_wait_ms", Value::from(120000.5))],
+                vec![],
+            ),
         ),
     );
 
@@ -2744,6 +2769,8 @@ fn print_profile() -> Built {
                     ("tilt_down_speed_deg_min", Value::from(300)),
                     ("tilt_up_speed_deg_min", Value::from(600)),
                     ("tilt_amount_pct", Value::from(100)),
+                    ("chamber_heat_soak_wait_ms", Value::from(300000)),
+                    ("vat_heat_soak_wait_ms", Value::from(120000)),
                 ],
                 &[("printer", obj!["uses_tilting_vat" => true])],
             )),
@@ -2949,12 +2976,14 @@ fn extensions() -> Built {
 fn tilting_vat() -> Built {
     vector::build_vector(&VectorSpec {
         name: "tilting-vat",
-        description: "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+        description: "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, simultaneous_tilt_lift, chamber and vat temperatures with heat-soak waits before layer 0, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
         features: &[
             "tilting-vat",
             "tilt-cycle",
             "tilt-marker",
             "smart-kinematics",
+            "simultaneous-tilt-lift",
+            "heat-soak",
             "bottom-transition-blend",
             "lrov-tilt-override",
             "binary-ree",
@@ -2962,7 +2991,7 @@ fn tilting_vat() -> Built {
         display: (64, 48),
         layers: vector::repeated(6, &[(0, 120, 255)]),
         layers_per_chunk: 3,
-        meta_extra: tilt_meta_extra(),
+        meta_extra: tilt_vat_meta_extra(),
         overrides: vec![Override {
             layer: 2,
             sector_id: 0,
@@ -3023,6 +3052,20 @@ fn tilt_source(
         uncompressed_extds,
         ..Default::default()
     })
+}
+
+/// META extras for the active tilting-vat vector, including the simultaneous
+/// motion option and thermal startup settings.
+fn tilt_vat_meta_extra() -> Vec<(&'static str, Value)> {
+    let mut extra = tilt_meta_extra();
+    extra.extend([
+        ("simultaneous_tilt_lift", Value::from(true)),
+        ("chamber_temperature_c", Value::from(30.0)),
+        ("vat_temperature_c", Value::from(28.0)),
+        ("chamber_heat_soak_wait_ms", Value::from(300000)),
+        ("vat_heat_soak_wait_ms", Value::from(120000)),
+    ]);
+    extra
 }
 
 /// META extras for a conforming active tilt cycle.

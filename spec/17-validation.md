@@ -124,6 +124,7 @@ What replaced them is named in the tables below.
 | `meta.temperature_range` | If `META.chamber_temperature_c` or `vat_temperature_c` present, values are in range `[0.0, 120.0]`. |
 | `printer.tilt_flag` | `META.printer.uses_tilting_vat` and `PROF.printer.uses_tilting_vat`, when present, are JSON booleans; when `PROF.printer` is present, non-zero tilt values in `PROF.settings` require `PROF.printer.uses_tilting_vat` to be `true`. |
 | `meta.smart_kinematics` | If `META.smart_kinematics` is present, it is a JSON boolean. |
+| `meta.simultaneous_tilt_lift` | If `META.simultaneous_tilt_lift` is present, it is a JSON boolean. |
 
 **AUTH and LROV**
 

@@ -68,7 +68,7 @@ const PWM_MAX: u32 = 255;
 /// They are listed rather than taken from [`Timing`] because the rule is checked
 /// against the raw JSON, before the typed parse: a `*_ms` key the namespace does
 /// not define is an unknown field, which is preserved rather than measured.
-const TIME_MS_FIELDS: [&str; 8] = [
+const TIME_MS_FIELDS: [&str; 10] = [
     "normal_exposure_ms",
     "bottom_exposure_ms",
     "wait_time_before_cure_ms",
@@ -77,6 +77,8 @@ const TIME_MS_FIELDS: [&str; 8] = [
     "bottom_wait_time_before_cure_ms",
     "bottom_wait_time_after_cure_ms",
     "bottom_wait_time_after_lift_ms",
+    "chamber_heat_soak_wait_ms",
+    "vat_heat_soak_wait_ms",
 ];
 
 /// META's own duration, informational and outside the namespace a sector
@@ -1559,6 +1561,15 @@ fn check_meta_tilt_rules(meta: &Map<String, Value>) -> Result<()> {
         return Err(Error::new(
             Check::MetaSmartKinematics,
             "META.smart_kinematics is not a JSON boolean",
+        ));
+    }
+    if meta
+        .get("simultaneous_tilt_lift")
+        .is_some_and(|value| value.as_bool().is_none())
+    {
+        return Err(Error::new(
+            Check::MetaSimultaneousTiltLift,
+            "META.simultaneous_tilt_lift is not a JSON boolean",
         ));
     }
     Ok(())

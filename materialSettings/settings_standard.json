@@ -795,7 +795,24 @@
         "order": 10
       },
       "metadataPath": "lumen.chamberTemperatureC",
-      "description": "The temperature the printer's chamber was at, in Celsius. Informational: it is written down for whoever reads the file later and changes nothing about the print, so it can be left alone."
+      "description": "Target temperature for the printer's chamber, in Celsius. Omitted leaves the printer's own default (unheated)."
+    },
+    {
+      "key": "chamberHeatSoakWaitSec",
+      "label": "Chamber Heat Soak Wait (s)",
+      "kind": "number",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 3600,
+      "step": 1,
+      "placement": {
+        "tabId": "meta",
+        "sectionId": "temperature",
+        "cardId": "temperature-settings",
+        "order": 15
+      },
+      "metadataPath": "lumen.chamberHeatSoakWaitSec",
+      "description": "Hold time after the chamber reaches its target temperature and before layer 0 begins, in whole seconds. 0 means no extra hold; ignored when no chamber temperature target is set."
     },
     {
       "key": "vatTemperatureC",
@@ -811,7 +828,24 @@
         "order": 20
       },
       "metadataPath": "lumen.vatTemperatureC",
-      "description": "The temperature the resin was at when the print was made, in Celsius. Informational, like the chamber temperature: it is recorded rather than used, so it can be left alone."
+      "description": "Target temperature for the resin vat, in Celsius. Omitted leaves the printer's own default (unheated)."
+    },
+    {
+      "key": "vatHeatSoakWaitSec",
+      "label": "Vat Heat Soak Wait (s)",
+      "kind": "number",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 3600,
+      "step": 1,
+      "placement": {
+        "tabId": "meta",
+        "sectionId": "temperature",
+        "cardId": "temperature-settings",
+        "order": 25
+      },
+      "metadataPath": "lumen.vatHeatSoakWaitSec",
+      "description": "Hold time after the vat reaches its target temperature and before layer 0 begins, in whole seconds. 0 means no extra hold; ignored when no vat temperature target is set."
     },
     {
       "key": "embedVoxlScene",
@@ -877,6 +911,20 @@
       },
       "metadataPath": "lumen.tiltUpSpeedDegMin",
       "description": "How fast the vat returns to its calibrated level position, in whole degrees per minute."
+    },
+    {
+      "key": "simultaneousTiltLift",
+      "label": "Simultaneous Tilt and Lift",
+      "kind": "boolean",
+      "defaultValue": false,
+      "placement": {
+        "tabId": "motion",
+        "sectionId": "tilt",
+        "cardId": "tilt-settings",
+        "order": 50
+      },
+      "metadataPath": "lumen.simultaneousTiltLift",
+      "description": "Run vat tilt down concurrently with platform lift, and vat tilt up concurrently with platform retract. Off keeps the fixed sequential order."
     },
     {
       "key": "usesTiltingVat",

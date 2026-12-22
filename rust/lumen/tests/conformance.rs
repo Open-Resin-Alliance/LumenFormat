@@ -908,6 +908,10 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("tilt.capability_flag", Check::TiltCapabilityFlag),
         ("printer.tilt_flag", Check::PrinterTiltFlag),
         ("meta.smart_kinematics", Check::MetaSmartKinematics),
+        (
+            "meta.simultaneous_tilt_lift",
+            Check::MetaSimultaneousTiltLift,
+        ),
         ("meta.sectors_shape", Check::MetaSectorsShape),
         ("meta.sector_material_index", Check::MetaSectorMaterialIndex),
         ("prof.profile_type", Check::ProfProfileType),
