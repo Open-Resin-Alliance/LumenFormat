@@ -1,6 +1,6 @@
 # lumen-format
 
-A reference implementation of the **LUMEN print file format**, version 1.0, in
+A reference implementation of the **LUMEN print file format**, version 1.1, in
 Rust: encoder, decoder, and validator.
 
 LUMEN is the Open Resin Alliance's resin (MSLA) print format. Its normative
@@ -12,7 +12,7 @@ with the conformance corpus under
 
 ```toml
 [dependencies]
-lumen-format = "1.0"
+lumen-format = "1.1"
 ```
 
 The package is `lumen-format` and the library target is `lumen`, so code reads
@@ -166,7 +166,7 @@ three separate claims:
 
 1. **Validator agreement.** Every valid vector passes at both levels; every
    invalid vector fails the check its manifest entry names, *and fails it first*;
-   the eight `strict_only` vectors pass a loose read and fail a strict one.
+   the fourteen `strict_only` vectors pass a loose read and fail a strict one.
 2. **Decoder agreement.** The golden values in `manifest.json` - chunk layout,
    the layer table, each `LAYR` chunk's frame and version, per-layer decompressed
    bytes, leaf hashes and Merkle root - are recomputed from this crate's own parse
@@ -216,26 +216,29 @@ itself in isolation.
 Implemented: the container (§3), every chunk type (§4), binary, grayscale and
 split REE (§5), the zstd block and dictionary strategy (§6), the sector model
 (§7), the layer timing pipeline (§8), authenticated encryption with Argon2id
-password wrapping and X25519 machine binding (§9), and the checks of §11.
+password wrapping and X25519 machine binding (§9), the V1.1 tilting-vat
+settings, simultaneous tilt/lift motion, heat-soak waits and critical clear `TILT`
+marker (§4.2, §4.12), and the checks of §11.
 
 Deliberately not implemented, with reasons:
 
 - **VOXL parsing.** A `VOXL` payload is opaque to LUMEN (§4.11) and is carried
   through byte for byte. A strict read checks only that it is recognizably VOXL.
 - **Extension payloads.** `EXTD` is vendor-defined and copied through, never
-  interpreted (§4.12). No extension is implemented, so any extension claiming
-  `critical` is refused, as the specification requires.
+  interpreted (§4.12), with one exception: this crate implements and validates
+  the ORA `TILT` marker. Every other critical extension is refused, as the
+  specification requires.
 - **Signatures.** `EXTD`/`SIGN` is optional in v1 and not part of this crate.
 
 ## Specification revision
 
-Written against **LUMEN v1.0**, the published revision tagged
+Written against **LUMEN v1.1**, the repository's current draft revision, while
+**v1.0** remains the immutable published revision tagged
 [`v1.0`](https://github.com/Open-Resin-Alliance/LumenFormat/releases/tag/v1.0) in the
-[LumenFormat repository](https://github.com/Open-Resin-Alliance/LumenFormat), which is where
-the text of that revision is fixed. A published revision is immutable (§10.3): a correction
+[LumenFormat repository](https://github.com/Open-Resin-Alliance/LumenFormat). A published revision is immutable (§10.3): a correction
 ships as a new revision with its own number, and it is this crate's conformance test that
 reports the difference, since the crate names a revision rather than tracking the working
-tree. That is why the crate's version is the revision it was written against, 1.0.
+tree. That is why the crate's version is the revision it was written against, 1.1.
 
 The corpus is the shared contract. A file this crate writes is checked against the
 specification's own encoder by its own validator, in both directions, and that agreement is

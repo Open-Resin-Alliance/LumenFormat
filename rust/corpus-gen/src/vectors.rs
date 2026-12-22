@@ -1,4 +1,4 @@
-//! The corpus: the sixteen valid vectors, the deliberate defects, and the manifest.
+//! The corpus: the eighteen valid vectors, the deliberate defects, and the manifest.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -1190,6 +1190,1094 @@ milliseconds, so a fractional value is not a duration this format can express.",
         ),
     );
 
+    // presence.* duplicate single-instance chunks
+    let dup_prof = vector::build_vector(&VectorSpec {
+        name: "x-dup-prof",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 90, 255)]),
+        layers_per_chunk: 2,
+        prof: Some(payload::prof(
+            ProfSettings::default(),
+            ProfOverrides::default(),
+        )),
+        duplicate_prof: true,
+        ..Default::default()
+    })
+    .raw;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-prof-duplicate",
+            "The file carries two PROF chunks, while the profile chunk is a singleton.",
+            "presence.prof",
+            dup_prof,
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-lhas-duplicate",
+            "The file carries two LHAS chunks, while the hash tree chunk is a singleton.",
+            "presence.lhas",
+            vector::build_vector(&VectorSpec {
+                name: "x-dup-lhas",
+                description: "source",
+                display: (64, 48),
+                layers: vector::repeated(4, &[(0, 90, 255)]),
+                layers_per_chunk: 2,
+                duplicate_lhas: true,
+                ..Default::default()
+            })
+            .raw,
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-voxl-duplicate",
+            "The file carries two VOXL chunks, while the embedded scene chunk is a singleton.",
+            "presence.voxl",
+            vector::build_vector(&VectorSpec {
+                name: "x-dup-voxl",
+                description: "source",
+                display: (64, 48),
+                layers: vector::repeated(4, &[(0, 90, 255)]),
+                layers_per_chunk: 2,
+                voxl: Some(payload::voxl()),
+                duplicate_voxl: true,
+                ..Default::default()
+            })
+            .raw,
+        ),
+    );
+
+    // V1.1 tilt, printer and smart-kinematics checks.
+    let marker = tilt_marker();
+    let mut amount_extra = tilt_meta_extra();
+    amount_extra.retain(|(key, _)| *key != "tilt_amount_pct");
+    amount_extra.push(("tilt_amount_pct", Value::from(101)));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-amount-range",
+            "META.tilt_amount_pct is 101, outside the integer percentage range 0..=100.",
+            "tilt.amount_range",
+            tilt_source(amount_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let mut speed_extra = tilt_meta_extra();
+    speed_extra.retain(|(key, _)| *key != "tilt_down_speed_deg_min");
+    speed_extra.push(("tilt_down_speed_deg_min", Value::from(300.5)));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-speed-integer",
+            "META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute.",
+            "tilt.speed_integer",
+            tilt_source(speed_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let mut capability_extra = tilt_meta_extra();
+    capability_extra.retain(|(key, _)| *key != "printer");
+    capability_extra.push(("printer", obj!["uses_tilting_vat" => false]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-capability-flag",
+            "META carries active tilt fields while printer.uses_tilting_vat is false.",
+            "tilt.capability_flag",
+            tilt_source(capability_extra, Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "tilt-lrov-capability",
+            "An LROV override activates tilt while META.printer.uses_tilting_vat is false.",
+            "tilt.capability_flag",
+            tilt_source(
+                vec![("printer", obj!["uses_tilting_vat" => false])],
+                vec![Override {
+                    layer: 2,
+                    sector_id: 0,
+                    fields: vec![
+                        ("tilt_down_speed_deg_min", Value::from(300)),
+                        ("tilt_up_speed_deg_min", Value::from(600)),
+                        ("tilt_amount_pct", Value::from(100)),
+                    ],
+                }],
+                vec![marker.clone()],
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "printer-tilt-flag",
+            "META.printer.uses_tilting_vat is a string rather than a JSON boolean.",
+            "printer.tilt_flag",
+            tilt_source(
+                vec![("printer", obj!["uses_tilting_vat" => "yes"])],
+                Vec::new(),
+                Vec::new(),
+            )
+            .raw,
+        ),
+    );
+
+    let prof_tilt_flag = vector::build_vector(&VectorSpec {
+        name: "x-prof-tilt-flag",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 200, 255)]),
+        layers_per_chunk: 2,
+        prof: Some(payload::prof_with(
+            ProfSettings::default(),
+            ProfOverrides::default(),
+            &[("tilt_amount_pct", Value::from(100))],
+            &[("printer", obj!["uses_tilting_vat" => false])],
+        )),
+        ..Default::default()
+    })
+    .raw;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "prof-tilt-flag",
+            "PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false.",
+            "printer.tilt_flag",
+            prof_tilt_flag,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-smart-kinematics",
+            "META.smart_kinematics is the integer 1 rather than a JSON boolean.",
+            "meta.smart_kinematics",
+            tilt_source(
+                vec![("smart_kinematics", Value::from(1))],
+                Vec::new(),
+                Vec::new(),
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-simultaneous-tilt-lift",
+            "META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean.",
+            "meta.simultaneous_tilt_lift",
+            plain_meta_file(vec![("simultaneous_tilt_lift", Value::from(1))], vec![]),
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-missing",
+            "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
+            "extd.tilt_presence",
+            tilt_source(tilt_meta_extra(), Vec::new(), Vec::new()).raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-extra",
+            "The file carries a critical ORA TILT marker although no layer performs a tilt cycle.",
+            "extd.tilt_presence",
+            tilt_source(Vec::new(), Vec::new(), vec![marker.clone()]).raw,
+        ),
+    );
+
+    let (bad_marker_payload, bad_marker_flags) = payload::extd(Extd {
+        ext_type: b"TILT",
+        ext_data: b"",
+        ext_version: 2,
+        vendor_id: 0,
+        critical: true,
+        flags_extra: 0,
+    });
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-marker",
+            "The ORA TILT marker declares ext_version 2 instead of 1.",
+            "extd.tilt_marker",
+            tilt_source(
+                tilt_meta_extra(),
+                Vec::new(),
+                vec![(bad_marker_payload, bad_marker_flags)],
+            )
+            .raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "extd-tilt-duplicate",
+            "The file carries two ORA TILT markers, while at most one is allowed.",
+            "extd.tilt_marker",
+            tilt_source(tilt_meta_extra(), Vec::new(), vec![marker.clone(), marker]).raw,
+        ),
+    );
+
+    // ---------------- remaining checks of §11 ----------------
+
+    // File framing and directory.
+    let mut b = binary_basic.raw.clone();
+    let tail = b.len() - 8;
+    b[tail..tail + 4].copy_from_slice(b"XXXX");
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "trailer-magic",
+            "The trailer's magic is XXXX rather than LEND.",
+            "trailer.magic",
+            b,
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    b[0..4].copy_from_slice(b"XXXX");
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "header-magic",
+            "The file header does not begin with the LUMN magic.",
+            "header.magic",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    container::write_u32(&mut b, 4, 2);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "header-version",
+            "The file header declares container version 2.",
+            "header.version",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let file_len = b.len() as u64;
+    container::write_u64(&mut b, 8, file_len);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "header-dir-offset",
+            "The directory offset points at the end of the file.",
+            "header.dir_offset",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let flags = container::read_u32(&b, 20);
+    container::write_u32(&mut b, 20, flags | 1);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "header-flags-reserved",
+            "The file header sets reserved flag bit 0.",
+            "header.flags_reserved",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let total = container::read_u64(&b, 24);
+    container::write_u64(&mut b, 24, total + 1);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "header-total-uncompressed-size",
+            "The header's total uncompressed size is one byte more than the entries sum to.",
+            "header.total_uncompressed_size",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let second_offset = descriptor_field_offset(&binary_basic.layout, 1, 4);
+    container::write_u64(&mut b, second_offset, 32);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "dir-overlap",
+            "The second chunk's descriptor points at offset 32, overlapping the HEAD chunk.",
+            "dir.overlap",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let last = binary_basic.layout.entries.len() - 1;
+    let last_offset = descriptor_field_offset(&binary_basic.layout, last, 4);
+    let file_len = b.len() as u64;
+    container::write_u64(&mut b, last_offset, file_len);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "dir-chunk-extent",
+            "The last chunk's descriptor places its payload past the end of the file.",
+            "dir.chunk_extent",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let d = binary_basic.layout.dir_offset;
+    let first = b[d..d + 32].to_vec();
+    let second = b[d + 32..d + 64].to_vec();
+    b[d..d + 32].copy_from_slice(&second);
+    b[d + 32..d + 64].copy_from_slice(&first);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "dir-head-first",
+            "The HEAD chunk is not the first descriptor in the directory.",
+            "dir.head_first",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let d = binary_basic.layout.dir_offset;
+    b[d..d + 4].copy_from_slice(b"HEDX");
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-head",
+            "The file carries no HEAD chunk; its first descriptor names HEDX.",
+            "presence.head",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let idx = descriptor_index(&binary_basic, b"META", 0);
+    let type_off = descriptor_field_offset(&binary_basic.layout, idx, 0);
+    b[type_off..type_off + 4].copy_from_slice(b"METX");
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-meta",
+            "The file carries no META chunk.",
+            "presence.meta",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let layr_indices: Vec<usize> = binary_basic
+        .layout
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry.ctype == *b"LAYR")
+        .map(|(index, _)| index)
+        .collect();
+    for index in layr_indices {
+        let off = descriptor_field_offset(&binary_basic.layout, index, 0);
+        b[off..off + 4].copy_from_slice(b"LAYX");
+    }
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "presence-layr",
+            "The file carries no LAYR chunk.",
+            "presence.layr",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    let mut b = binary_basic.raw.clone();
+    let head_off = binary_basic.layout.offset(b"HEAD");
+    container::write_u32(&mut b, head_off, 2);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "head-version",
+            "HEAD.head_version is 2, which no reader implements.",
+            "head.version",
+            container::repack(&b, &binary_basic.layout),
+        )
+        .base("binary-basic"),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "head-total-layers",
+            "HEAD declares zero total layers.",
+            "head.total_layers",
+            patch_head_u32(&binary_basic, 6, 0),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "head-layer-height",
+            "HEAD.layer_height_um is zero.",
+            "head.layer_height",
+            patch_head_u32(&binary_basic, 5, 0),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "head-build-dims",
+            "HEAD.build_height_um is zero.",
+            "head.build_dims",
+            patch_head_u32(&binary_basic, 4, 0),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "head-display-pixels",
+            "HEAD.display_width_px is zero.",
+            "head.display_pixels",
+            patch_head_u32(&binary_basic, 0, 0),
+        )
+        .base("binary-basic"),
+    );
+
+    // META JSON and semantic checks.
+    let bad_meta = vector::build_vector(&VectorSpec {
+        name: "x-meta-json",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_payload: Some(b"not json".to_vec()),
+        ..Default::default()
+    })
+    .raw;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-json",
+            "The META payload is not JSON.",
+            "meta.json",
+            bad_meta,
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-version",
+            "META.meta_version is 2, which no reader implements.",
+            "meta.version",
+            plain_meta_file(vec![("meta_version", Value::from(2))], vec![]),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-required-fields",
+            "META omits the required normal_exposure_ms field.",
+            "meta.required_fields",
+            plain_meta_file(vec![], vec!["normal_exposure_ms"]),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-exposure",
+            "META.normal_exposure_ms is zero.",
+            "meta.exposure",
+            plain_meta_file(vec![("normal_exposure_ms", Value::from(0))], vec![]),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-layer-height",
+            "META.layer_height_um is zero.",
+            "meta.layer_height",
+            plain_meta_file(vec![("layer_height_um", Value::from(0))], vec![]),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-materials-shape",
+            "META.materials is an empty array.",
+            "meta.materials_shape",
+            plain_meta_file(vec![("materials", Value::Array(Vec::new()))], vec![]),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-cure-curve",
+            "META.cure_curve.dp_um is zero.",
+            "meta.cure_curve",
+            plain_meta_file(
+                vec![(
+                    "cure_curve",
+                    obj!["dp_um" => 0, "ec_mj_cm2" => 7.5, "e0_mj_cm2" => 3.0],
+                )],
+                vec![],
+            ),
+        ),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-temperature-range",
+            "META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120.",
+            "meta.temperature_range",
+            plain_meta_file(vec![("chamber_temperature_c", Value::from(121.0))], vec![]),
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "meta-heat-soak-fractional",
+            "META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds.",
+            "meta.time_integer",
+            plain_meta_file(
+                vec![("vat_heat_soak_wait_ms", Value::from(120000.5))],
+                vec![],
+            ),
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "prof-settings-time-integer",
+            "PROF.settings.wait_time_before_cure_ms is 500.5, not a whole number of milliseconds.",
+            "prof.settings_time_integer",
+            prof_settings_file(&[("wait_time_before_cure_ms", Value::from(500.5))]),
+        ),
+    );
+
+    // LTBL, LHAS and ZDIC headers.
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ltbl-version",
+            "LTBL.table_version is 2, which no reader implements.",
+            "ltbl.version",
+            patch_payload(
+                &binary_basic.raw,
+                &binary_basic.layout,
+                b"LTBL",
+                0,
+                &2u32.to_le_bytes(),
+            ),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ltbl-entry-size",
+            "LTBL.entry_size is 27, below the 28-byte v1 entry.",
+            "ltbl.entry_size",
+            patch_payload(
+                &binary_basic.raw,
+                &binary_basic.layout,
+                b"LTBL",
+                8,
+                &27u32.to_le_bytes(),
+            ),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ltbl-layer-count",
+            "LTBL describes six layers while HEAD declares five.",
+            "ltbl.layer_count",
+            patch_head_u32(&binary_basic, 6, 5),
+        )
+        .base("binary-basic"),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "zdic-version",
+            "ZDIC.zdic_version is 2, which no reader implements.",
+            "zdic.version",
+            patch_payload(
+                &dictionary.raw,
+                &dictionary.layout,
+                b"ZDIC",
+                0,
+                &2u32.to_le_bytes(),
+            ),
+        )
+        .base("dict-multi-block"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "zdic-dict-size",
+            "ZDIC.dict_size is 112641 bytes, above zstd's 112640-byte maximum.",
+            "zdic.dict_size",
+            patch_payload(
+                &dictionary.raw,
+                &dictionary.layout,
+                b"ZDIC",
+                8,
+                &112_641u32.to_le_bytes(),
+            ),
+        )
+        .base("dict-multi-block"),
+    );
+    let duplicate_zdic = vector::build_vector(&VectorSpec {
+        name: "x-duplicate-zdic",
+        description: "source",
+        display: (256, 192),
+        layers: vector::sparse_layers(16, 256 * 192),
+        layers_per_chunk: 8,
+        use_dict: true,
+        dict_samples_bytes: 1024,
+        duplicate_zdic: true,
+        ..Default::default()
+    });
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "zdic-single",
+            "The file carries two ZDIC chunks.",
+            "zdic.single",
+            duplicate_zdic.raw,
+        ),
+    );
+
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "lhas-frame",
+            "LHAS declares seven leaves while the payload holds six.",
+            "lhas.frame",
+            patch_payload(
+                &binary_basic.raw,
+                &binary_basic.layout,
+                b"LHAS",
+                2,
+                &7u32.to_le_bytes(),
+            ),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "lhas-hash-algorithm",
+            "LHAS.hash_algorithm is 2 rather than SHA-256 (0x01).",
+            "lhas.hash_algorithm",
+            patch_payload(&binary_basic.raw, &binary_basic.layout, b"LHAS", 0, &[2u8]),
+        )
+        .base("binary-basic"),
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "lhas-layer-count",
+            "LHAS declares five layers while HEAD declares six.",
+            "lhas.layer_count",
+            patch_payload(
+                &binary_basic.raw,
+                &binary_basic.layout,
+                b"LHAS",
+                2,
+                &5u32.to_le_bytes(),
+            ),
+        )
+        .base("binary-basic"),
+    );
+
+    let auth_off = encrypted_password.layout.offset(b"AUTH");
+    let mut b = encrypted_password.raw.clone();
+    container::write_u32(&mut b, auth_off + 4, 2);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "auth-version",
+            "AUTH.auth_version is 2, which no reader implements.",
+            "auth.version",
+            container::repack(&b, &encrypted_password.layout),
+        )
+        .base("encrypted-password")
+        .crypto(encrypted_crypto.clone()),
+    );
+    let mut b = encrypted_password.raw.clone();
+    container::write_u32(&mut b, auth_off + 12, u32::MAX);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "auth-frame",
+            "AUTH declares a four-gigabyte password section while the chunk carries far less.",
+            "auth.frame",
+            container::repack(&b, &encrypted_password.layout),
+        )
+        .base("encrypted-password")
+        .crypto(encrypted_crypto.clone()),
+    );
+
+    // REE decoding and canonical-form checks.
+    let tag_stream = vec![0x04u8];
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-tag",
+            "Layer 0 carries unknown encoding tag 0x04.",
+            "ree.tag",
+            slice_file(&tag_stream),
+        ),
+    );
+
+    let varint_stream = vec![ree::TAG_BINARY, 0xFF, 0x80];
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-varint",
+            "Layer 0's binary stream ends inside the run_count varint.",
+            "ree.varint",
+            slice_file(&varint_stream),
+        ),
+    );
+
+    let short_stream = vec![ree::TAG_BINARY];
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-data-size",
+            "Layer 0's stored stream is a tag byte with no body, so its slice is shorter than the stream it starts.",
+            "ree.data_size",
+            slice_file(&short_stream),
+        ),
+    );
+
+    let mut first_value_stream = vec![ree::TAG_BINARY, 0x7F];
+    first_value_stream.extend(ree::varint(1));
+    first_value_stream.extend(ree::enc_planes(&[]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-first-value",
+            "Binary REE layer 0 carries first_value 0x7F, neither 0x00 nor 0xFF.",
+            "ree.first_value",
+            slice_file(&first_value_stream),
+        ),
+    );
+
+    let mut planes_stream = vec![ree::TAG_BINARY, 0xFF];
+    planes_stream.extend(ree::varint(1));
+    planes_stream.extend([0x00, 0x01, 0x00, 0x00, 0x41]);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-planes",
+            "Binary REE layer 0 has plane 1 non-empty while plane 0 is empty.",
+            "ree.planes",
+            slice_file(&planes_stream),
+        )
+        .strict_only(),
+    );
+
+    let mut run_lengths_stream = vec![ree::TAG_BINARY, 0xFF];
+    run_lengths_stream.extend(ree::varint(2));
+    run_lengths_stream.extend(ree::enc_planes(&[0]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-run-lengths",
+            "Binary REE layer 0 stores a zero-length run.",
+            "ree.run_lengths",
+            slice_file(&run_lengths_stream),
+        )
+        .strict_only(),
+    );
+
+    let mut grayscale_runs_stream = vec![ree::TAG_GRAYSCALE];
+    grayscale_runs_stream.extend(ree::varint(2));
+    grayscale_runs_stream.extend([100u8, 100u8]);
+    grayscale_runs_stream.extend(ree::enc_planes(&[4]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-grayscale-runs",
+            "Grayscale REE layer 0 repeats value 0x64 in adjacent runs.",
+            "ree.grayscale_runs",
+            slice_file(&grayscale_runs_stream),
+        )
+        .strict_only(),
+    );
+
+    let mut grayscale_binary_stream = vec![ree::TAG_GRAYSCALE];
+    grayscale_binary_stream.extend(ree::varint(2));
+    grayscale_binary_stream.extend([0xFFu8, 0x00u8]);
+    grayscale_binary_stream.extend(ree::enc_planes(&[4]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-grayscale-all-binary",
+            "Grayscale REE layer 0 holds only 0x00/0xFF pixels, where tag 0x00 is required.",
+            "ree.grayscale_all_binary",
+            slice_file(&grayscale_binary_stream),
+        )
+        .strict_only(),
+    );
+
+    let mut split_threshold_stream = vec![ree::TAG_SPLIT, 0xFF];
+    split_threshold_stream.extend(ree::varint(1));
+    split_threshold_stream.extend(ree::enc_planes(&[]));
+    split_threshold_stream.extend(ree::varint(1));
+    split_threshold_stream.extend(ree::enc_planes(&[0]));
+    split_threshold_stream.push(0x10);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-split-threshold",
+            "Split REE layer 0 carries overlay value 0x10 over an 0xFF core, so it thresholds to the other binary value.",
+            "ree.split_threshold",
+            slice_file(&split_threshold_stream),
+        )
+        .strict_only(),
+    );
+
+    let mut split_positions_stream = vec![ree::TAG_SPLIT, 0xFF];
+    split_positions_stream.extend(ree::varint(1));
+    split_positions_stream.extend(ree::enc_planes(&[]));
+    split_positions_stream.extend(ree::varint(2));
+    split_positions_stream.extend(ree::enc_planes(&[0, 0]));
+    split_positions_stream.extend([0x10u8, 0x20u8]);
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-split-positions",
+            "Split REE layer 0's two overlay positions repeat the same pixel.",
+            "ree.split_positions",
+            slice_file(&split_positions_stream),
+        ),
+    );
+
+    let mut end_positions_stream = vec![ree::TAG_BINARY, 0xFF];
+    end_positions_stream.extend(ree::varint(2));
+    end_positions_stream.extend(ree::enc_planes(&[3073]));
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-end-positions",
+            "Binary REE layer 0's first stored run ends 3073 pixels into a 3072-pixel layer.",
+            "ree.end_positions",
+            slice_file(&end_positions_stream),
+        ),
+    );
+
+    let trailing_stream = vec![ree::TAG_BINARY, 0xFF, 0x01, 0x00, 0x00, 0x00, 0x00, 0xAA];
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "ree-no-trailing-bytes",
+            "Layer 0's binary stream is followed by one unreferenced byte inside its stored slice.",
+            "ree.no_trailing_bytes",
+            slice_file(&trailing_stream),
+        ),
+    );
+
+    let overlapping_sectors = vector::build_vector(&VectorSpec {
+        name: "x-sector-partition",
+        description: "source",
+        display: (64, 48),
+        layers: vec![vec![vec![(0, 100, 255)], vec![(50, 150, 255)]]],
+        layers_per_chunk: 1,
+        meta_extra: vec![("materials", standard_grey_material())],
+        ..Default::default()
+    });
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "sector-partition",
+            "Layer 0's two sector masks expose overlapping pixels 50..100.",
+            "sector.partition",
+            overlapping_sectors.raw,
+        )
+        .strict_only(),
+    );
+
+    // Key recovery and its credential-specific failures.
+    let mut b = encrypted_password.raw.clone();
+    let auth_payload = encrypted_password.layout.offset(b"AUTH");
+    b[auth_payload + 45] ^= 0x01;
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "crypt-key-unwrap",
+            "The password section's wrapped session key is altered by one bit, so AES-256-KW unwrap fails under the correct password.",
+            "crypt.key_unwrap",
+            container::repack(&b, &encrypted_password.layout),
+        )
+        .base("encrypted-password")
+        .crypto(encrypted_crypto.clone()),
+    );
+
+    let no_key = vector::build_encrypted_vector(
+        &VectorSpec {
+            name: "x-no-key",
+            description: "source",
+            display: (64, 48),
+            layers: vector::repeated(4, &[(0, 100, 255)]),
+            layers_per_chunk: 2,
+            ..Default::default()
+        },
+        &CryptoSpec {
+            cipher_id: "C20P",
+            mode: 2,
+            machine_roles: &[Role::Foreign],
+            publish_local_key: true,
+            ..Default::default()
+        },
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "crypt-no-key",
+            "The machine section carries only a foreign recipient entry, so this machine's key matches no entry.",
+            "crypt.no_key",
+            no_key.raw,
+        )
+        .crypto(no_key.meta["crypto"].clone()),
+    );
+
+    let low_order = vector::build_encrypted_vector(
+        &VectorSpec {
+            name: "x-low-order",
+            description: "source",
+            display: (64, 48),
+            layers: vector::repeated(4, &[(0, 100, 255)]),
+            layers_per_chunk: 2,
+            ..Default::default()
+        },
+        &CryptoSpec {
+            cipher_id: "C20P",
+            mode: 2,
+            machine_roles: &[Role::Decoy],
+            publish_local_key: true,
+            ..Default::default()
+        },
+    );
+    emit(
+        &invalid_dir,
+        &mut manifest_invalid,
+        Invalid::new(
+            "crypt-low-order-point",
+            "The only entry matching this machine's fingerprint uses a low-order ephemeral key, so every matching exchange yields the all-zero shared secret.",
+            "crypt.low_order_point",
+            low_order.raw,
+        )
+        .crypto(low_order.meta["crypto"].clone()),
+    );
+
     // a chunk that claims to be sealed in a file that carries no AUTH at all
     let b = patch_chunk_flags(&binary_basic.raw, &binary_basic.layout, b"META", 0x10);
     emit(
@@ -1257,7 +2345,7 @@ fn prune(dir: &Path, written: &BTreeSet<PathBuf>, removed: &mut usize) {
 // valid vectors
 // --------------------------------------------------------------------------
 
-/// The sixteen valid vectors, in the order the manifest lists them.
+/// The eighteen valid vectors, in the order the manifest lists them.
 pub fn valid_vectors() -> Vec<Built> {
     vec![
         binary_basic(),
@@ -1276,6 +2364,8 @@ pub fn valid_vectors() -> Vec<Built> {
         previews(),
         embedded_scene(),
         extensions(),
+        tilting_vat(),
+        tilting_vat_idle(),
     ]
 }
 
@@ -1672,7 +2762,18 @@ fn print_profile() -> Built {
             display: (64, 48),
             layers: vector::repeated(4, &[(0, 150, 255)]),
             layers_per_chunk: 2,
-            prof: Some(payload::prof(ProfSettings::default(), ProfOverrides::default())),
+            prof: Some(payload::prof_with(
+                ProfSettings::default(),
+                ProfOverrides::default(),
+                &[
+                    ("tilt_down_speed_deg_min", Value::from(300)),
+                    ("tilt_up_speed_deg_min", Value::from(600)),
+                    ("tilt_amount_pct", Value::from(100)),
+                    ("chamber_heat_soak_wait_ms", Value::from(300000)),
+                    ("vat_heat_soak_wait_ms", Value::from(120000)),
+                ],
+                &[("printer", obj!["uses_tilting_vat" => true])],
+            )),
             ..Default::default()
         },
         &CryptoSpec {
@@ -1870,9 +2971,131 @@ fn extensions() -> Built {
     })
 }
 
+/// 6 layers with an active vat tilt cycle, bottom tilt interpolation and an
+/// LROV tilt override; the required critical clear `TILT` marker is present.
+fn tilting_vat() -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "tilting-vat",
+        description: "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, simultaneous_tilt_lift, chamber and vat temperatures with heat-soak waits before layer 0, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+        features: &[
+            "tilting-vat",
+            "tilt-cycle",
+            "tilt-marker",
+            "smart-kinematics",
+            "simultaneous-tilt-lift",
+            "heat-soak",
+            "bottom-transition-blend",
+            "lrov-tilt-override",
+            "binary-ree",
+        ],
+        display: (64, 48),
+        layers: vector::repeated(6, &[(0, 120, 255)]),
+        layers_per_chunk: 3,
+        meta_extra: tilt_vat_meta_extra(),
+        overrides: vec![Override {
+            layer: 2,
+            sector_id: 0,
+            fields: vec![
+                ("tilt_down_speed_deg_min", Value::from(200)),
+                ("tilt_up_speed_deg_min", Value::from(400)),
+                ("tilt_amount_pct", Value::from(50)),
+            ],
+        }],
+        uncompressed_extds: vec![tilt_marker()],
+        ..Default::default()
+    })
+}
+
+/// A tilting-vat printer whose tilt fields are partial (speeds set, amount 0):
+/// no tilt cycle is performed, so no TILT marker may be present.
+fn tilting_vat_idle() -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "tilting-vat-idle",
+        description: "Two layers on a declared tilting-vat printer with non-zero tilt speeds but zero travel: no tilt cycle is performed and no TILT marker is present.",
+        features: &[
+            "tilting-vat",
+            "no-tilt-cycle",
+            "no-tilt-marker",
+            "binary-ree",
+        ],
+        display: (64, 48),
+        layers: vector::repeated(2, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_extra: vec![
+            ("printer", obj!["uses_tilting_vat" => true]),
+            ("tilt_down_speed_deg_min", Value::from(300)),
+            ("tilt_up_speed_deg_min", Value::from(600)),
+            ("tilt_amount_pct", Value::from(0)),
+        ],
+        ..Default::default()
+    })
+}
+
 // --------------------------------------------------------------------------
 // helpers
 // --------------------------------------------------------------------------
+
+/// A plaintext file carrying the given META extras, overrides and markers.
+fn tilt_source(
+    meta_extra: Vec<(&'static str, Value)>,
+    overrides: Vec<Override<'static>>,
+    uncompressed_extds: Vec<(Vec<u8>, u32)>,
+) -> Built {
+    vector::build_vector(&VectorSpec {
+        name: "x-tilt",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_extra,
+        overrides,
+        uncompressed_extds,
+        ..Default::default()
+    })
+}
+
+/// META extras for the active tilting-vat vector, including the simultaneous
+/// motion option and thermal startup settings.
+fn tilt_vat_meta_extra() -> Vec<(&'static str, Value)> {
+    let mut extra = tilt_meta_extra();
+    extra.extend([
+        ("simultaneous_tilt_lift", Value::from(true)),
+        ("chamber_temperature_c", Value::from(30.0)),
+        ("vat_temperature_c", Value::from(28.0)),
+        ("chamber_heat_soak_wait_ms", Value::from(300000)),
+        ("vat_heat_soak_wait_ms", Value::from(120000)),
+    ]);
+    extra
+}
+
+/// META extras for a conforming active tilt cycle.
+fn tilt_meta_extra() -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "printer",
+            obj!["name" => "Tilting test printer", "uses_tilting_vat" => true],
+        ),
+        ("smart_kinematics", Value::from(true)),
+        ("tilt_down_speed_deg_min", Value::from(300)),
+        ("tilt_up_speed_deg_min", Value::from(600)),
+        ("tilt_amount_pct", Value::from(100)),
+        ("bottom_tilt_down_speed_deg_min", Value::from(150)),
+        ("bottom_tilt_up_speed_deg_min", Value::from(300)),
+        ("bottom_tilt_amount_pct", Value::from(50)),
+    ]
+}
+
+/// The clear, uncompressed ORA-standard critical TILT marker.
+fn tilt_marker() -> (Vec<u8>, u32) {
+    payload::extd(Extd {
+        ext_type: b"TILT",
+        ext_data: b"",
+        ext_version: 1,
+        vendor_id: 0,
+        critical: true,
+        flags_extra: 0,
+    })
+}
 
 /// One entry of the invalid half of the manifest.
 struct Invalid<'a> {
@@ -2293,4 +3516,111 @@ fn every(step: usize, count: usize) -> Vec<usize> {
 /// The LAYR payload's offset in a built vector.
 fn layr_of(built: &Built) -> usize {
     built.layout.offset(b"LAYR")
+}
+
+/// Offset of one of the seven trailing `u32` fields of `HEAD`'s payload.
+///
+/// Field 0 is `display_width_px`, 1 `display_height_px`, 2 `build_width_um`,
+/// 3 `build_depth_um`, 4 `build_height_um`, 5 `layer_height_um`, 6
+/// `total_layers`.
+fn head_u32_offset(raw: &[u8], layout: &container::Layout, field: usize) -> usize {
+    let off = layout.offset(b"HEAD");
+    let name_len = container::read_u32(raw, off + 4) as usize;
+    off + 16 + name_len + field * 4
+}
+
+/// Patch one `HEAD` trailing `u32` and repair the trailer CRC.
+fn patch_head_u32(built: &Built, field: usize, value: u32) -> Vec<u8> {
+    let mut b = built.raw.clone();
+    let off = head_u32_offset(&b, &built.layout, field);
+    container::write_u32(&mut b, off, value);
+    container::repack(&b, &built.layout)
+}
+
+/// Index in the directory of the `occurrence`-th descriptor carrying `tag`.
+fn descriptor_index(built: &Built, tag: &[u8; 4], occurrence: usize) -> usize {
+    built
+        .layout
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry.ctype == *tag)
+        .nth(occurrence)
+        .map(|(index, _)| index)
+        .unwrap_or_else(|| panic!("no {}.{occurrence}", String::from_utf8_lossy(tag)))
+}
+
+/// Patch a descriptor field: 0 type, 4 offset (`u64`), 12 `usz` (`u64`),
+/// 20 `csz` (`u64`), 28 flags (`u32`).
+fn descriptor_field_offset(layout: &container::Layout, index: usize, field: usize) -> usize {
+    layout.dir_offset + index * container::DESCRIPTOR_SIZE + field
+}
+
+/// A plaintext, one-layer, single-sector file with one custom `(layer, sector)`
+/// slice; the rest of the file stays canonical so the REE check named by the
+/// vector is the first failure.
+fn custom_ree_file(stream: &[u8]) -> Vec<u8> {
+    vector::build_vector(&VectorSpec {
+        name: "x-custom-ree",
+        description: "source",
+        display: (64, 48),
+        layers: vec![vec![vec![(0, 100, 255)]]],
+        layers_per_chunk: 1,
+        slice_override: Some((0, 0, stream.to_vec())),
+        ..Default::default()
+    })
+    .raw
+}
+
+/// A plaintext file with `extra` META overrides and four single-sector layers.
+fn plain_meta_file(extra: Vec<(&'static str, Value)>, remove: Vec<&'static str>) -> Vec<u8> {
+    vector::build_vector(&VectorSpec {
+        name: "x-plain-meta",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 100, 255)]),
+        layers_per_chunk: 2,
+        meta_extra: extra,
+        meta_remove: remove,
+        ..Default::default()
+    })
+    .raw
+}
+
+/// A plaintext file carrying a valid `PROF` whose `settings` carry `extra`.
+fn prof_settings_file(extra: &[(&'static str, Value)]) -> Vec<u8> {
+    vector::build_vector(&VectorSpec {
+        name: "x-prof-settings",
+        description: "source",
+        display: (64, 48),
+        layers: vector::repeated(4, &[(0, 200, 255)]),
+        layers_per_chunk: 2,
+        prof: Some(payload::prof_with(
+            ProfSettings::default(),
+            ProfOverrides::default(),
+            extra,
+            &[],
+        )),
+        ..Default::default()
+    })
+    .raw
+}
+
+/// Patch one byte range in an uncompressed chunk payload and repair the CRC.
+fn patch_payload(
+    raw: &[u8],
+    layout: &container::Layout,
+    tag: &[u8; 4],
+    offset: usize,
+    bytes: &[u8],
+) -> Vec<u8> {
+    let mut b = raw.to_vec();
+    let base = layout.offset(tag) + offset;
+    b[base..base + bytes.len()].copy_from_slice(bytes);
+    container::repack(&b, layout)
+}
+
+/// A file whose one `LAYR` frame contains a `(layer, sector)`'s custom stream.
+fn slice_file(stream: &[u8]) -> Vec<u8> {
+    custom_ree_file(stream)
 }

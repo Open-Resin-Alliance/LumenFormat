@@ -92,7 +92,7 @@ encrypted alongside the other content chunks when `AUTH` is present.
 | Offset | Size | Type | Field | Description |
 |--------|------|------|-------|-------------|
 | 0 | 4 | `u32` | `zdic_version` | Layout version. `1` for this spec. |
-| 4 | 4 | `u32` | `dict_id` | Zstd dictionary ID (`ZSTD_getDictID_fromDict()`). Must equal the dictionary ID reported by every `LAYR` frame. |
+| 4 | 4 | `u32` | `dict_id` | Zstd dictionary ID (`ZSTD_getDictID_fromDict()`). Must equal the dictionary ID reported by every `LAYR` frame that uses a dictionary; a frame that reports `0` uses none. |
 | 8 | 4 | `u32` | `dict_size` | Byte length of `dict_bytes`. Must not exceed 112 640 bytes (zstd's `ZDICT_DICTSIZE_MAX`). |
 | 12 | N | `[u8; N]` | `dict_bytes` | Raw dictionary bytes exactly as produced by `ZDICT_trainFromBuffer()`. |
 
@@ -136,7 +136,7 @@ sector a chunk belongs to is stated by the layer table entries that name it, not
 chunk. The chunk carries exactly one zstd frame over the concatenation of that group's layer
 data for that sector, layers in ascending order:
 
-```
+```text
 [layer_a_data] [layer_{a+1}_data] ... [layer_b_data]
 ```
 
@@ -147,7 +147,7 @@ sector that is absent from a layer contributes no bytes to the frame, and its en
 
 **Payload layout:**
 
-```
+```rust
 layr_version : u32   - Layout version. 1 for this spec.
 frame        : [u8]  - One zstd frame over the concatenation described above.
 ```
@@ -183,7 +183,7 @@ frame per layer also conforms.
 **Per-layer data format.** Every `(layer, sector)` slice begins with a 1-byte encoding tag,
 followed by the encoded mask data:
 
-```
+```rust
 tag          : u8         - Encoding tag. See the encoding tag table in [§5](11-layer-encoding.md#5-layer-mask-encoding).
 mask_data    : [u8]       - REE stream in the format specified by the tag.
 ```
@@ -199,7 +199,7 @@ form whether the layer as a whole is empty or only this sector is.
 
 ## 4.10 LHAS - Layer Hash Chunk
 
-**Type tag:** `LHAS` (`0x4C 0x48 0x41 0x53`). Optional.
+**Type tag:** `LHAS` (`0x4C 0x48 0x41 0x53`). Optional; at most one `LHAS` chunk per file.
 
 **Flags:** uncompressed, unencrypted.
 

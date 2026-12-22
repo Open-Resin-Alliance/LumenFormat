@@ -1,6 +1,6 @@
 [package]
 name = "lumen-format"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 # 1.85, not the 1.78 this first claimed: a transitive proc-macro dependency
 # (zeroize_derive 1.5.0, via the RustCrypto stack) uses edition 2024, which Cargo
@@ -8,7 +8,7 @@ edition = "2021"
 # whole suite on it with the committed lock.
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-description = "Reference encoder, decoder and validator for the LUMEN resin print file format (v1.0)"
+description = "Reference encoder, decoder and validator for the LUMEN resin print file format (v1.1)"
 readme = "README.md"
 repository = "https://github.com/Open-Resin-Alliance/LumenFormat"
 keywords = ["lumen", "msla", "3d-printing", "resin", "slicer"]

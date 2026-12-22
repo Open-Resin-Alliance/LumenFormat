@@ -14,7 +14,7 @@ use crate::timing;
 use crate::ZSTD_LAYER_LEVEL;
 
 /// The encoder name every HEAD payload carries.
-const ENCODER_NAME: &str = "LumenFormat test vectors 1.0";
+const ENCODER_NAME: &str = "LumenFormat test vectors 1.1";
 
 /// One span of a sector: start, end (exclusive) and the value its pixels carry.
 pub type Span = ree::Span;
@@ -85,6 +85,9 @@ pub struct LayerOptions<'a> {
     /// Compress the frames without declaring their content size, which
     /// `layr.content_size_present` refuses (spec 4.9).
     pub omit_content_size: bool,
+    /// One `(layer, sector)`'s stored stream, replacing the canonical encoding
+    /// of its mask. Used by the invalid vectors that pin a specific REE rule.
+    pub slice_override: Option<(usize, u32, &'a [u8])>,
     /// Train and publish a dictionary but compress the frames without it, so the
     /// file carries a `ZDIC` chunk no frame uses (`presence.zdic`).
     pub unused_zdic: bool,
@@ -175,6 +178,14 @@ pub fn encode_layers(display: (usize, usize), layers: &[Layer], options: &LayerO
             .iter()
             .enumerate()
             .filter_map(|(sector_id, spans)| {
+                if let Some((override_layer, override_sector, bytes)) = options.slice_override {
+                    if layer == override_layer && sector_id as u32 == override_sector {
+                        return Some(Slice {
+                            sector_id: sector_id as u32,
+                            bytes: bytes.to_vec(),
+                        });
+                    }
+                }
                 let runs = ree::runs_from_spans(total, spans);
                 let bytes = match (sector_id, defect) {
                     (0, Some(defect)) => ree::encode_sector_attached_defect(&runs, defect),
@@ -374,6 +385,13 @@ pub struct VectorSpec<'a> {
     /// defect ([`LayerOptions::attached_defects`]).
     pub attached_defects: Vec<(usize, ree::AttachedDefect)>,
     pub meta_extra: Vec<(&'a str, Value)>,
+    /// Fields removed from the generated META object, for the missing-required
+    /// field vector.
+    pub meta_remove: Vec<&'a str>,
+    /// Replace the whole META payload, for the vector that carries non-JSON.
+    pub meta_payload: Option<Vec<u8>>,
+    /// Replace the whole LHAS payload, for the header/leaf-table vectors.
+    pub lhas_payload: Option<Vec<u8>>,
     /// Fields a vector adds to the corpus' support entry in `META.sectors`, on
     /// top of the exposure [`sectors_value`](VectorSpec::sectors_value) starts
     /// from. This is how a vector pins a sector that carries a layer count of its
@@ -395,6 +413,9 @@ pub struct VectorSpec<'a> {
     pub unused_zdic: bool,
     /// Compress the frames without declaring their decompressed size.
     pub omit_content_size: bool,
+    /// One `(layer, sector)`'s stored stream, replacing the canonical encoding
+    /// of its mask. Used by the invalid vectors that pin a specific REE rule.
+    pub slice_override: Option<(usize, u32, Vec<u8>)>,
     pub prevs: Vec<(Vec<u8>, u32, bool)>,
     pub voxl: Option<Vec<u8>>,
     /// A raw `LROV` payload, for the vector that pins a malformed one.
@@ -416,6 +437,17 @@ pub struct VectorSpec<'a> {
     /// Write a second, identical `LTBL` chunk. Section 11.1 requires exactly one
     /// layer table, so this is the malformed shape that pins `presence.ltbl`.
     pub duplicate_ltbl: bool,
+    /// Write a second, identical `PROF` chunk (`presence.prof`).
+    pub duplicate_prof: bool,
+    /// Write a second, identical `LHAS` chunk (`presence.lhas`).
+    pub duplicate_lhas: bool,
+    /// Write a second, identical `VOXL` chunk (`presence.voxl`).
+    pub duplicate_voxl: bool,
+    /// Write a second, identical `ZDIC` chunk (`zdic.single`).
+    pub duplicate_zdic: bool,
+    /// `EXTD` chunks stored uncompressed. A normal `extds` entry is compressed
+    /// like the other small payloads; the clear `TILT` marker is not.
+    pub uncompressed_extds: Vec<(Vec<u8>, u32)>,
 }
 
 impl VectorSpec<'_> {
@@ -426,7 +458,14 @@ impl VectorSpec<'_> {
     /// index, so a sector's identity and the timing it resolves with are never
     /// stored twice.
     pub fn meta_value(&self, multi_sector: bool) -> Value {
-        let meta = payload::meta_value(&self.meta_extra);
+        let mut meta = payload::meta_value(&self.meta_extra);
+        if !self.meta_remove.is_empty() {
+            if let Value::Object(map) = &mut meta {
+                for key in &self.meta_remove {
+                    map.remove(*key);
+                }
+            }
+        }
         if let Some(sectors) = &self.sectors {
             return json::merge(meta, &[("sectors", sectors.clone())]);
         }
@@ -464,6 +503,9 @@ impl<'a> Default for VectorSpec<'a> {
             force_attached: Vec::new(),
             attached_defects: Vec::new(),
             meta_extra: Vec::new(),
+            meta_remove: Vec::new(),
+            meta_payload: None,
+            lhas_payload: None,
             sector_extra: Vec::new(),
             sectors: None,
             prof: None,
@@ -471,6 +513,7 @@ impl<'a> Default for VectorSpec<'a> {
             omit_zdic: false,
             unused_zdic: false,
             omit_content_size: false,
+            slice_override: None,
             prevs: Vec::new(),
             voxl: None,
             lrov_raw: None,
@@ -479,6 +522,11 @@ impl<'a> Default for VectorSpec<'a> {
             share_identical_overrides: true,
             head_padding: 0,
             duplicate_ltbl: false,
+            duplicate_prof: false,
+            duplicate_lhas: false,
+            duplicate_voxl: false,
+            duplicate_zdic: false,
+            uncompressed_extds: Vec::new(),
         }
     }
 }
@@ -514,12 +562,19 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
     // See [`VectorSpec::head_padding`]: the one vector that writes a `HEAD` longer
     // than this revision's fields, which section 11.2 refuses.
     head.resize(head.len() + spec.head_padding, 0);
+    let meta_payload = spec
+        .meta_payload
+        .clone()
+        .unwrap_or_else(|| json::dumps(&spec.meta_value(enc.multi_sector)));
     let mut chunks = vec![
         Chunk::new(b"HEAD", head),
-        Chunk::new(b"META", json::dumps(&spec.meta_value(enc.multi_sector))).compressed(),
+        Chunk::new(b"META", meta_payload).compressed(),
     ];
     if let Some(prof) = &spec.prof {
         chunks.push(Chunk::new(b"PROF", prof.clone()).compressed());
+        if spec.duplicate_prof {
+            chunks.push(Chunk::new(b"PROF", prof.clone()).compressed());
+        }
     }
     // Section 3 lists PROF before AUTH, and AUTH before the rest.
     if let Some(auth) = auth {
@@ -573,6 +628,12 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
             b"ZDIC",
             payload::zdic(&enc.dict_bytes, enc.dict_id),
         ));
+        if spec.duplicate_zdic {
+            chunks.push(Chunk::new(
+                b"ZDIC",
+                payload::zdic(&enc.dict_bytes, enc.dict_id),
+            ));
+        }
     }
     for (payload, role, seal) in &spec.prevs {
         let mut chunk = Chunk::new(b"PREV", payload.clone()).flags(*role);
@@ -583,6 +644,9 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
     }
     if let Some(voxl) = &spec.voxl {
         chunks.push(Chunk::new(b"VOXL", voxl.clone()).compressed());
+        if spec.duplicate_voxl {
+            chunks.push(Chunk::new(b"VOXL", voxl.clone()).compressed());
+        }
     }
     for (payload, flags) in &spec.extds {
         chunks.push(
@@ -591,11 +655,15 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
                 .flags(*flags),
         );
     }
+    for (payload, flags) in &spec.uncompressed_extds {
+        chunks.push(Chunk::new(b"EXTD", payload.clone()).flags(*flags));
+    }
 
     // LTBL and LHAS, then the frames, so the table can name the LAYR chunks by
-    // directory index. A duplicate table (the malformed vector) takes a slot of
-    // its own, which the arithmetic here has to account for like any other chunk.
-    let layr_start = chunks.len() + 2 + usize::from(spec.duplicate_ltbl);
+    // directory index. Duplicate tables or hash chunks (the malformed vectors)
+    // take slots of their own, which the arithmetic here accounts for.
+    let layr_start =
+        chunks.len() + 2 + usize::from(spec.duplicate_ltbl) + usize::from(spec.duplicate_lhas);
     let entries = layer_entries(enc, layr_start, &points);
     chunks.push(Chunk::new(
         b"LTBL",
@@ -609,7 +677,14 @@ pub fn content_chunks(spec: &VectorSpec, enc: &Layers, auth: Option<Chunk>) -> C
             payload::ltbl(&entries, spec.layers.len() as u32),
         ));
     }
-    chunks.push(Chunk::new(b"LHAS", payload::lhas(&enc.leaves)));
+    let lhas_payload = spec
+        .lhas_payload
+        .clone()
+        .unwrap_or_else(|| payload::lhas(&enc.leaves));
+    chunks.push(Chunk::new(b"LHAS", lhas_payload.clone()));
+    if spec.duplicate_lhas {
+        chunks.push(Chunk::new(b"LHAS", lhas_payload));
+    }
     for frame in &enc.frames {
         chunks.push(Chunk::new(b"LAYR", payload::layr(&frame.bytes)));
     }
@@ -880,6 +955,10 @@ pub fn build_vector(spec: &VectorSpec) -> Built {
             force_attached: &spec.force_attached,
             attached_defects: &spec.attached_defects,
             omit_content_size: spec.omit_content_size,
+            slice_override: spec
+                .slice_override
+                .as_ref()
+                .map(|(layer, sector, bytes)| (*layer, *sector, bytes.as_slice())),
             unused_zdic: spec.unused_zdic,
         },
     );
@@ -923,6 +1002,10 @@ pub struct CryptoSpec<'a> {
     /// Seal every `LAYR` frame under unit index 0 instead of the directory index
     /// of the chunk that carries it (spec 9.3).
     pub bad_unit_index: bool,
+    /// Publish the local recipient private key in the manifest even when the
+    /// file carries no entry for it, so a no-matching-recipient vector can be
+    /// opened with that key.
+    pub publish_local_key: bool,
 }
 
 impl<'a> Default for CryptoSpec<'a> {
@@ -935,6 +1018,7 @@ impl<'a> Default for CryptoSpec<'a> {
             machine_roles: &[],
             session_key: None,
             bad_unit_index: false,
+            publish_local_key: false,
         }
     }
 }
@@ -957,6 +1041,10 @@ pub fn build_encrypted_vector(spec: &VectorSpec, crypto_spec: &CryptoSpec) -> Bu
             force_attached: &[],
             attached_defects: &[],
             omit_content_size: spec.omit_content_size,
+            slice_override: spec
+                .slice_override
+                .as_ref()
+                .map(|(layer, sector, bytes)| (*layer, *sector, bytes.as_slice())),
             unused_zdic: false,
         },
     );
@@ -1078,14 +1166,14 @@ pub fn build_encrypted_vector(spec: &VectorSpec, crypto_spec: &CryptoSpec) -> Bu
             ],
         ));
     }
-    if crypto_spec.mode & 2 != 0 {
+    if crypto_spec.mode & 2 != 0 && (local_index.is_some() || crypto_spec.publish_local_key) {
         if let Some(index) = local_index {
             crypto_entries.push(("local_recipient_index", Value::from(index)));
-            crypto_entries.push((
-                "local_recipient_private_key",
-                Value::from(hash::hex(&local_private)),
-            ));
         }
+        crypto_entries.push((
+            "local_recipient_private_key",
+            Value::from(hash::hex(&local_private)),
+        ));
     }
 
     let meta = vector_meta(

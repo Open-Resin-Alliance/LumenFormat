@@ -2,7 +2,7 @@
 
 <!-- Part of the LUMEN Format Specification. Section numbers (`§3.1`) are stable anchors across the parts. -->
 
-### 4.3 PROF - Print Profile Chunk
+## 4.3 PROF - Print Profile Chunk
 
 **Type tag:** `PROF` (`0x50 0x52 0x4F 0x46`). Optional.
 
@@ -18,8 +18,8 @@ When a LUMEN-capable printer receives a file with a `PROF` chunk, it may:
 - Import the PROF profile into its local profile store for future use.
 - Apply a printer-side override profile instead of either.
 
-A file carries at most one `PROF` chunk; if more than one is present, readers use the
-first.
+A file carries at most one `PROF` chunk; a second `PROF` chunk is invalid and is rejected
+under `presence.prof` ([§11](17-validation.md#11-reader-validation-requirements)).
 
 **PROF JSON schema:**
 
@@ -53,6 +53,7 @@ first.
   "printer": {
     "name": "Ares 12K",
     "manufacturer": "Open Resin Alliance",
+    "uses_tilting_vat": true,
     "display_width_px": 11520,
     "display_height_px": 6480,
     "pixel_size_um": 19,
@@ -80,6 +81,14 @@ first.
     "retract_slow_distance_um": 3000,
     "retract_slow_speed_um_min": 180000,
 
+    // Vat tilting (optional; same fields and units as META)
+    "tilt_down_speed_deg_min": 300,
+    "tilt_up_speed_deg_min": 600,
+    "tilt_amount_pct": 100,
+    "bottom_tilt_down_speed_deg_min": 150,
+    "bottom_tilt_up_speed_deg_min": 300,
+    "bottom_tilt_amount_pct": 100,
+
     "bottom_lift_slow_distance_um": 6000,
     "bottom_lift_slow_speed_um_min": 50000,
     "bottom_lift_fast_distance_um": 4000,
@@ -102,6 +111,9 @@ first.
     // Temperature control - target temperatures in Celsius (optional)
     "chamber_temperature_c": 30.0,
     "vat_temperature_c": 28.0,
+    // Optional heat-soak holds before layer 0, in milliseconds
+    "chamber_heat_soak_wait_ms": 300000,
+    "vat_heat_soak_wait_ms": 120000,
 
     // Resin working curve - experimental ([§5.8](11-layer-encoding.md#58-resin-working-curve-experimental)). If omitted, printer falls back
     // to traditional exposure-time model.
@@ -158,5 +170,11 @@ first.
 - When both META and PROF are present, META is authoritative for this print job.
   PROF is the reusable template that MAY have been used to produce META, but
   META may diverge (e.g., if the user tweaked exposure for this specific print).
+- `smart_kinematics` and `simultaneous_tilt_lift` are META-level, file-wide options and are
+  not part of `PROF.settings`. The heat-soak waits may appear in `PROF.settings` as profile
+  defaults; as in META they apply only when the matching temperature target is present.
+  `PROF.printer.uses_tilting_vat` describes the mechanism of the printer the profile targets;
+  when a profile carries a printer definition and non-zero tilt values in its `settings`,
+  it is `true`.
 - `extra` carries vendor-specific profile metadata (e.g., DragonFruit's internal
   profile store serialization format).

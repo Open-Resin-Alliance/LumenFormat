@@ -13,6 +13,23 @@ use crate::bytes::be_u32_at;
 /// The two duty fields the timing namespace defines (section 4.2).
 const PWM_FIELDS: [&str; 2] = ["light_pwm", "bottom_light_pwm"];
 
+/// V1.1 tilt fields shared by META, sector entries, LROV and PROF.settings.
+const TILT_AMOUNT_FIELDS: [&str; 2] = ["tilt_amount_pct", "bottom_tilt_amount_pct"];
+const TILT_SPEED_FIELDS: [&str; 4] = [
+    "tilt_down_speed_deg_min",
+    "tilt_up_speed_deg_min",
+    "bottom_tilt_down_speed_deg_min",
+    "bottom_tilt_up_speed_deg_min",
+];
+const TILT_FIELDS: [&str; 6] = [
+    "tilt_amount_pct",
+    "bottom_tilt_amount_pct",
+    "tilt_down_speed_deg_min",
+    "tilt_up_speed_deg_min",
+    "bottom_tilt_down_speed_deg_min",
+    "bottom_tilt_up_speed_deg_min",
+];
+
 pub const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
 /// A JSON number, as opposed to a bool (which is an int in the Python).
@@ -248,6 +265,124 @@ pub fn meta_pwm_range_ok(meta: &Value) -> bool {
         Some(Value::Array(entries)) => entries.iter().all(pwm_range_ok),
         Some(_) => false,
     }
+}
+
+/// §4.2: every tilt amount in an object is an integer in `0..=100`.
+pub fn tilt_amount_range_ok(payload: &Value) -> bool {
+    let Some(object) = payload.as_object() else {
+        return true;
+    };
+    TILT_AMOUNT_FIELDS
+        .iter()
+        .all(|name| match object.get(*name) {
+            None => true,
+            Some(value) => is_int(value) && value.as_u64().is_some_and(|n| n <= 100),
+        })
+}
+
+/// §4.2: every tilt speed in an object is a non-negative JSON integer.
+pub fn tilt_speed_integer_ok(payload: &Value) -> bool {
+    let Some(object) = payload.as_object() else {
+        return true;
+    };
+    TILT_SPEED_FIELDS
+        .iter()
+        .all(|name| match object.get(*name) {
+            None => true,
+            Some(value) => {
+                is_int(value) && value.as_u64().is_some_and(|n| n <= u64::from(u32::MAX))
+            }
+        })
+}
+
+/// Whether an object carries any non-zero tilt field.
+pub fn has_nonzero_tilt(payload: &Value) -> bool {
+    let Some(object) = payload.as_object() else {
+        return false;
+    };
+    TILT_FIELDS.iter().any(|name| {
+        object
+            .get(*name)
+            .and_then(Value::as_u64)
+            .is_some_and(|n| n != 0)
+    })
+}
+
+/// Whether META or any of its sector entries carries a non-zero tilt field.
+pub fn meta_has_nonzero_tilt(meta: &Value) -> bool {
+    has_nonzero_tilt(meta)
+        || meta
+            .get("sectors")
+            .and_then(Value::as_array)
+            .is_some_and(|entries| entries.iter().any(has_nonzero_tilt))
+}
+
+/// §4.2: META and every sector entry obey the tilt range rules.
+pub fn meta_tilt_amount_range_ok(meta: &Value) -> bool {
+    tilt_amount_range_ok(meta)
+        && meta
+            .get("sectors")
+            .and_then(Value::as_array)
+            .is_none_or(|entries| entries.iter().all(tilt_amount_range_ok))
+}
+
+/// §4.2: META and every sector entry obey the tilt speed rules.
+pub fn meta_tilt_speed_integer_ok(meta: &Value) -> bool {
+    tilt_speed_integer_ok(meta)
+        && meta
+            .get("sectors")
+            .and_then(Value::as_array)
+            .is_none_or(|entries| entries.iter().all(tilt_speed_integer_ok))
+}
+
+/// Whether a printer object's `uses_tilting_vat` is the literal boolean `true`.
+pub fn printer_uses_tilting_vat_true(payload: &Value) -> bool {
+    payload
+        .get("printer")
+        .and_then(Value::as_object)
+        .and_then(|printer| printer.get("uses_tilting_vat"))
+        .and_then(Value::as_bool)
+        == Some(true)
+}
+
+/// §4.2: a printer's `uses_tilting_vat`, when present, is a JSON boolean.
+pub fn printer_tilt_flag_ok(payload: &Value) -> bool {
+    payload
+        .get("printer")
+        .and_then(Value::as_object)
+        .and_then(|printer| printer.get("uses_tilting_vat"))
+        .is_none_or(|flag| flag.is_boolean())
+}
+
+/// §4.2: non-zero tilt fields in META or sector entries require the flag.
+pub fn meta_tilt_capability_ok(meta: &Value) -> bool {
+    !meta_has_nonzero_tilt(meta) || printer_uses_tilting_vat_true(meta)
+}
+
+/// §4.2: META.smart_kinematics, when present, is a JSON boolean.
+pub fn meta_smart_kinematics_ok(meta: &Value) -> bool {
+    meta.get("smart_kinematics")
+        .is_none_or(|value| value.is_boolean())
+}
+
+/// §4.2: META.simultaneous_tilt_lift, when present, is a JSON boolean.
+pub fn meta_simultaneous_tilt_lift_ok(meta: &Value) -> bool {
+    meta.get("simultaneous_tilt_lift")
+        .is_none_or(|value| value.is_boolean())
+}
+
+/// §4.2: PROF.printer.uses_tilting_vat is a boolean when present, and when a
+/// profile carries a printer definition, non-zero settings tilt fields require
+/// it to be true.
+pub fn profile_tilt_flag_ok(profile: &Value) -> bool {
+    if !printer_tilt_flag_ok(profile) {
+        return false;
+    }
+    let settings_nonzero = profile.get("settings").is_some_and(has_nonzero_tilt);
+    if profile.get("printer").is_some() && settings_nonzero {
+        return printer_uses_tilting_vat_true(profile);
+    }
+    true
 }
 
 /// §4.6 / §11.2 (strict): PNG signature followed by a well-formed IHDR.

@@ -33,7 +33,7 @@
 //! usable without a key.
 
 use crate::check::Check;
-use crate::chunks::extd::Extension;
+use crate::chunks::extd::{Extension, TILT_TYPE, VENDOR_ID_ORA};
 use crate::chunks::head::Head;
 use crate::chunks::lhas::{self, LayerHashes};
 use crate::chunks::ltbl::{LayerEntry, LayerTable};
@@ -621,6 +621,52 @@ impl Encoder {
         // 2. Which sectors each layer's table entry set covers: sector 0, every
         //    sector it holds data for, and every sector an override targets.
         let sector_sets = self.sector_sets()?;
+        let tilt_requested = self.any_tilt_cycle(&sector_sets)?;
+        if tilt_requested
+            && self
+                .meta
+                .printer
+                .as_ref()
+                .and_then(|printer| printer.uses_tilting_vat)
+                != Some(true)
+        {
+            return Err(Error::new(
+                Check::TiltCapabilityFlag,
+                "the file requests a tilt cycle but META.printer.uses_tilting_vat is not true",
+            ));
+        }
+        let tilt_markers: Vec<&Extension> = self
+            .extensions
+            .iter()
+            .filter(|extension| extension.is_tilt_marker())
+            .collect();
+        if tilt_markers.len() > 1 {
+            return Err(Error::new(
+                Check::ExtdTiltMarker,
+                "more than one ORA TILT marker was added",
+            ));
+        }
+        if let Some(marker) = tilt_markers.first() {
+            if !(marker.vendor_id == VENDOR_ID_ORA
+                && marker.ext_type == TILT_TYPE
+                && marker.critical
+                && marker.ext_version == 1
+                && marker.data.is_empty()
+                && !marker.encrypted)
+            {
+                return Err(Error::new(
+                    Check::ExtdTiltMarker,
+                    "a TILT marker must be critical, version 1, clear, uncompressed and empty",
+                ));
+            }
+        }
+        if !tilt_requested && !tilt_markers.is_empty() {
+            return Err(Error::new(
+                Check::ExtdTiltPresence,
+                "a TILT marker was added but no layer performs a tilt cycle",
+            ));
+        }
+        let auto_tilt_marker = tilt_requested && tilt_markers.is_empty();
 
         // 3. One LAYR chunk per (sector, layer-group): the group's masks for that
         //    sector, concatenated in ascending layer order. The placement of each
@@ -927,6 +973,21 @@ impl Encoder {
                 extension.to_flags(),
             ));
         }
+        if auto_tilt_marker {
+            let marker = Extension {
+                ext_version: 1,
+                ext_type: TILT_TYPE,
+                vendor_id: VENDOR_ID_ORA,
+                critical: true,
+                encrypted: false,
+                data: Vec::new(),
+            };
+            pending.push(Pending::raw_with_flags(
+                ChunkType::EXTD,
+                marker.to_bytes(),
+                marker.to_flags(),
+            ));
+        }
 
         // 8. Lay out: header, payloads at 8-byte alignment, directory, trailer.
         let mut out = Writer::with_capacity(
@@ -963,6 +1024,61 @@ impl Encoder {
         out.bytes(&container::TRAILER_MAGIC);
         out.u32(crc);
         Ok(out.into_vec())
+    }
+
+    /// Whether any `(layer, sector)` in this file resolves to an active tilt
+    /// cycle, including sector and `LROV` overrides and bottom/transition blending.
+    fn any_tilt_cycle(&self, sector_sets: &[Vec<u32>]) -> Result<bool> {
+        let tilts = |timing: &Timing| {
+            [
+                timing.tilt_down_speed_deg_min,
+                timing.tilt_up_speed_deg_min,
+                timing.tilt_amount_pct,
+                timing.bottom_tilt_down_speed_deg_min,
+                timing.bottom_tilt_up_speed_deg_min,
+                timing.bottom_tilt_amount_pct,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|value| value != 0)
+        };
+        let any_raw_tilt = tilts(&self.meta.timing)
+            || self
+                .meta
+                .sectors
+                .as_deref()
+                .is_some_and(|sectors| sectors.iter().any(|sector| tilts(&sector.timing)))
+            || self.overrides.iter().any(|over| tilts(&over.timing));
+        if !any_raw_tilt {
+            return Ok(false);
+        }
+        for (layer, sectors) in sector_sets.iter().enumerate() {
+            for sector_id in sectors {
+                let sector =
+                    match *sector_id {
+                        0 => None,
+                        id => self.meta.sectors.as_deref().and_then(|sectors| {
+                            sectors.iter().find(|sector| sector.sector_id == id)
+                        }),
+                    };
+                let overrides = self
+                    .overrides
+                    .iter()
+                    .find(|over| over.layer == layer as u32 && over.sector_id == *sector_id)
+                    .map(|over| &over.timing);
+                let resolved = crate::timing::resolve(
+                    &self.meta,
+                    sector,
+                    overrides,
+                    layer as u32,
+                    *sector_id,
+                )?;
+                if resolved.performs_tilt_cycle() {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// The sectors each layer's entries cover, ascending, sector 0 first.

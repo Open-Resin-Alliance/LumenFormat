@@ -25,7 +25,7 @@ pub mod vectors;
 /// `status.json` names the working-tree revision; this is the value it carries, and
 /// it is what the manifest's `generator` block reports. A new revision means new
 /// vectors, so the value moves with the corpus and not with the toolchain.
-pub const FORMAT_REVISION: &str = "1.0";
+pub const FORMAT_REVISION: &str = "1.1";
 
 /// The zstd level used for the `LAYR` frames (spec 4.9).
 pub const ZSTD_LAYER_LEVEL: i32 = 6;

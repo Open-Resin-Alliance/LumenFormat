@@ -10,13 +10,13 @@ designed to complement the existing ORA infrastructure - serving as the native
 output format for the **DragonFruit** slicer and the primary print format
 consumed by **Odyssey** firmware (via its **Orion** frontend).
 
-Existing container formats (CTB, GOO, AFZ, NanoDLP) were reverse-engineered from
+Existing container formats (CTB, GOO, Anycubic ZIP, NanoDLP) were reverse-engineered from
 proprietary ecosystems. They carry the legacy of fixed binary layouts, run-length-only
 compression, obfuscated layer encoding, and fixed limits on resolution and layer
 count. LUMEN breaks from this lineage entirely. It is designed from first principles,
 without proprietary baggage and without constraints kept for legacy compatibility.
 
-This document is the normative specification for LUMEN v1.0. It defines every
+This document is the normative specification for LUMEN v1.1. It defines every
 byte on disk, every semantic invariant, and every validation rule a conforming
 reader or writer must observe.
 
@@ -104,16 +104,17 @@ To avoid confusion with other parts of the ORA ecosystem, LUMEN is explicitly
 
 | Property | Value |
 |----------|-------|
-| Extension | `.lumen` |
+| Extension | `.lumen` (canonical; vendor alternatives are discouraged, [§2.2](#22-alternative-file-extensions)) |
 | Media type | `application/vnd.openresin.lumen` (vendor tree) |
 | Magic bytes | `LUMN` (`0x4C 0x55 0x4D 0x4E`) |
 | Endianness | Little-endian (all multi-byte integers) |
 | Coordinate basis | Right-handed, Z-up |
 | Image orientation | Layer masks are stored as the printer must expose them; readers apply no flip ([§4.1](04-head.md#41-head---file-header-chunk)). |
-| Units | Micrometers (`um`), micrometers per minute (`um/min`) and milliseconds (`ms`); seconds (`s`) only for the Unix timestamp and the estimated print time. Lengths, speeds and durations are whole numbers. |
+| Units | Micrometers (`um`), micrometers per minute (`um/min`), milliseconds (`ms`), degrees per minute (`deg/min`) for vat tilt and integer percent (`pct`, `0`-`100`) for tilt amount; seconds (`s`) only for the Unix timestamp and the estimated print time. Lengths, speeds, durations and tilt amounts are whole numbers. |
 | Range notation | `a..b` is half-open `[a, b)`. `for i in 0..N` iterates `i = 0, 1, ..., N-1`. |
 
-Format detection: a `.lumen` file begins with the four ASCII bytes `LUMN`.
+Format detection is by content, never by filename: a LUMEN file begins with the four ASCII
+bytes `LUMN`, whatever its extension ([§2.2](#22-alternative-file-extensions)).
 
 ### 2.1 Requirement Keywords
 
@@ -139,3 +140,26 @@ implementation: field layouts, worked examples, and the rationale in the design 
 a rule's force matters, it carries a keyword or is listed as a check in
 [§11](17-validation.md#11-reader-validation-requirements), which is the complete set of
 things a validator is expected to enforce.
+
+### 2.2 Alternative File Extensions
+
+`.lumen` is the canonical extension, and encoders SHOULD use it. A vendor MAY use an
+alternative extension - for example `.slx` instead of `.lumen` - when its product or
+ecosystem requires a branded name. Alternative extensions are **discouraged**: they give the
+same conforming LUMEN bytes a different label, hide the format from tools that know only
+`.lumen`, and fragment user expectations.
+
+- **Detection is by content.** A reader MUST identify a LUMEN file by the `LUMN` magic
+  bytes, never by its extension, and MUST NOT reject an otherwise valid file solely
+  because its extension is not `.lumen`.
+- **No change to content or identity.** An alternative extension MUST NOT change the
+  file's bytes, media type, `header.version` or validation obligations; a file named
+  `.slx` is a LUMEN file and conforms to this specification exactly as a `.lumen` file
+  does. Renaming between `.lumen` and an alternative extension preserves validity.
+- **Canonical over alternative.** Tools SHOULD offer and register `.lumen`; they MAY also
+  recognize or register a vendor's alternative extension, and SHOULD present files with
+  either extension as LUMEN. Encoders SHOULD use `.lumen` unless a vendor's product
+  specifically requires its alternative.
+- **No registry requirement.** Alternative extensions are a naming convention, not a
+  container feature: the file does not record which extension it was saved under, no
+  validation check depends on it, and using one does not change or require a `vendor_id`.

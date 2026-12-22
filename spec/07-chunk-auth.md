@@ -8,8 +8,9 @@
 
 **Flags:** uncompressed, unencrypted.
 
-Present only when the `ENCRYPTED` flag is set in the file header. Carries the
-metadata needed to derive or unwrap the session key.
+Present only when the `ENCRYPTED` flag is set in the file header: a file carries exactly one
+`AUTH` chunk when encrypted and none otherwise. Carries the metadata needed to derive or
+unwrap the session key.
 
 | Offset | Size | Type | Field | Description |
 |--------|------|------|-------|-------------|

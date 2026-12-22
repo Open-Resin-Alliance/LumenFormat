@@ -17,7 +17,7 @@ use crate::vector::CryptoSpec;
 use crate::ZSTD_SMALL_LEVEL;
 
 /// The fixed seed every nonce, salt and key is derived from.
-pub const SEED: &[u8] = b"LUMEN test vectors v1.0";
+pub const SEED: &[u8] = b"LUMEN test vectors v1.1";
 /// The password the password-mode vectors publish.
 pub const TEST_PASSWORD: &str = "lumen-test-vector";
 /// Machine-binding HKDF information prefix.

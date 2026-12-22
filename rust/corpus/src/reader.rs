@@ -42,18 +42,21 @@ use sha2::{Digest, Sha256};
 use crate::bytes::{at, u32_at, u64_at};
 use crate::container::{Chunk, COMPRESSED_TYPES, ENCRYPTED_FLAG, LAYR_HEADER_SIZE, SEALED_FLAG};
 use crate::content::{
-    cure_curve_ok, is_int, is_positive_number, is_uuid, materials_shape_ok, meta_pwm_range_ok,
-    png_header_ok, pwm_range_ok, sector_material_index_ok, sectors_shape_ok, sectors_time_integer,
-    temperature_range_ok, time_fields_integer,
+    cure_curve_ok, has_nonzero_tilt, is_int, is_positive_number, is_uuid, materials_shape_ok,
+    meta_pwm_range_ok, meta_simultaneous_tilt_lift_ok, meta_smart_kinematics_ok,
+    meta_tilt_amount_range_ok, meta_tilt_capability_ok, meta_tilt_speed_integer_ok, png_header_ok,
+    printer_tilt_flag_ok, printer_uses_tilting_vat_true, profile_tilt_flag_ok, pwm_range_ok,
+    sector_material_index_ok, sectors_shape_ok, sectors_time_integer, temperature_range_ok,
+    tilt_amount_range_ok, tilt_speed_integer_ok, time_fields_integer,
 };
 use crate::crypto::{
-    argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock,
+    argon2_params, chunk_flag_report, open_unit, recover_session_key, CryptoBlock, KeyRecovery,
     SEALABLE_CHUNK_TYPES,
 };
 use crate::decompress::{frame_content_size, frame_dict_id, Decoder};
 use crate::primitives::merkle_root;
 use crate::ree::{self, Violation};
-use crate::timing::TimingInputs;
+use crate::timing::{self, TimingInputs};
 
 /// `META`'s required fields (§4.2).
 const REQUIRED_META_FIELDS: [&str; 10] = [
@@ -201,6 +204,13 @@ impl Checks {
         self.has("__checks_complete")
     }
 
+    /// Mark the report complete when a structural failure leaves no further
+    /// checks to run.
+    pub fn finish(mut self) -> Self {
+        self.check("__checks_complete", true);
+        self
+    }
+
     /// Print every check, one per line, in the format the corpus' own validator
     /// prints: name, verdict, and the wording of a failure.
     pub fn print_verbose(&self) {
@@ -267,7 +277,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // ---- container ------------------------------------------------------
     let trailer_ok = raw.len() >= 8 && &raw[raw.len() - 8..raw.len() - 4] == b"LEND";
     if !checks.check("trailer.magic", trailer_ok) {
-        return checks;
+        return checks.finish();
     }
     let stored_crc = u32_at(raw, raw.len() - 4).expect("trailer.magic sized the file");
     checks.check(
@@ -275,7 +285,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         crc32c::crc32c(&raw[..raw.len() - 8]) == stored_crc,
     );
     if !checks.check("header.magic", raw.starts_with(b"LUMN")) {
-        return checks;
+        return checks.finish();
     }
     checks.check("header.version", u32_at(raw, 4) == Some(1));
 
@@ -287,7 +297,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(raw, 20),
         u64_at(raw, 24),
     ) else {
-        return checks;
+        return checks.finish();
     };
     // §3.1: bits 0, 2 and 4 are reserved, and bit 1 and bit 3 are the two flags
     // this revision defines.
@@ -299,7 +309,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         "header.dir_offset",
         dir_offset >= 32 && directory_end <= payload_end,
     ) {
-        return checks;
+        return checks.finish();
     }
 
     let mut entries = Vec::new();
@@ -317,6 +327,9 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
             flags: u32::from_le_bytes(record[28..32].try_into().expect("u32")),
         });
     }
+    // header.dir_offset sized the directory slice; every fixed 32-byte record
+    // inside it parsed, so the descriptor framing check is satisfied.
+    checks.check("dir.descriptor", entries.len() == chunk_count as usize);
     // A record with a zero offset is unused, and every index the tables carry
     // is an index into the whole directory rather than into this list (§4.7),
     // so the index is kept beside the record rather than thrown away.
@@ -374,6 +387,9 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check("presence.meta", count(&real, b"META") == 1);
     checks.check("presence.ltbl", count(&real, b"LTBL") == 1);
     checks.check("presence.layr", count(&real, b"LAYR") >= 1);
+    checks.check("presence.prof", count(&real, b"PROF") <= 1);
+    checks.check("presence.lhas", count(&real, b"LHAS") <= 1);
+    checks.check("presence.voxl", count(&real, b"VOXL") <= 1);
     // LHAS is optional (§4.10), and §10.3 forbids requiring an optional
     // mechanism in order to decode a file that does not use it - so its absence
     // is not a failure, and the checks over it below do not apply.
@@ -384,11 +400,11 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
 
     // ---- HEAD ------------------------------------------------------------
     let Some(hdr_chunk) = first(&real, b"HEAD") else {
-        return checks;
+        return checks.finish();
     };
     let head = stored(raw, hdr_chunk.entry);
     let (Some(head_version), Some(name_len)) = (u32_at(head, 0), u32_at(head, 4)) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("head.version", head_version == 1);
     checks.check(
@@ -401,7 +417,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(head, 16 + name_len),
         u32_at(head, 20 + name_len),
     ) else {
-        return checks;
+        return checks.finish();
     };
     let (Some(build_w), Some(build_d), Some(build_h), Some(layer_h), Some(total_layers)) = (
         u32_at(head, 24 + name_len),
@@ -410,7 +426,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(head, 36 + name_len),
         u32_at(head, 40 + name_len),
     ) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("head.total_layers", total_layers > 0);
     checks.check("head.layer_height", layer_h > 0);
@@ -423,7 +439,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
 
     // ---- LTBL -----------------------------------------------------------
     let Some(ltbl_chunk) = first(&real, b"LTBL") else {
-        return checks;
+        return checks.finish();
     };
     let ltbl = stored(raw, ltbl_chunk.entry);
     let (Some(table_version), Some(layer_count), Some(entry_size), Some(entry_count)) = (
@@ -432,7 +448,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         u32_at(ltbl, 8),
         u32_at(ltbl, 12),
     ) else {
-        return checks;
+        return checks.finish();
     };
     checks.check("ltbl.version", table_version == 1);
     checks.check("ltbl.entry_size", entry_size >= 28);
@@ -551,7 +567,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // block table: the chunk is the unit, and the frame's own header carries the
     // output size a reader allocates from.
     if layr_chunks.is_empty() {
-        return checks;
+        return checks.finish();
     }
     checks.check(
         "layr.version",
@@ -567,10 +583,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     if let Some(lhas_chunk) = lhas_entries.first() {
         let lhas = stored(raw, lhas_chunk.entry);
         let (Some(&algorithm), Some(&hash_size)) = (lhas.first(), lhas.get(1)) else {
-            return checks;
+            return checks.finish();
         };
         let Some(leaf_count) = u32_at(lhas, 2) else {
-            return checks;
+            return checks.finish();
         };
         let root = at(lhas, 6, 32);
         for index in 0..leaf_count as usize {
@@ -603,6 +619,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     let mut tag_ok = true;
     let mut halt_crypto = false;
     let mut halt_content = false;
+    let mut crypto_failure: Option<&'static str> = None;
 
     let auth_chunk = if auth_entries.len() == 1 {
         auth_entries.first().copied()
@@ -662,6 +679,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                     mc_len >= 104 && mc_len % 104 == 0,
                 );
             }
+            checks.check(
+                "crypt.recipient_entry",
+                mode & 0x02 == 0 || (ok_machine && mc_len % 104 == 0),
+            );
             let mut ok_budget = true;
             if mode & 0x01 != 0 {
                 let params = argon2_params(auth, pw_len);
@@ -680,10 +701,11 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 && ok_machine
                 && ok_budget
             {
-                session_key = recover_session_key(auth, crypto, mode, pw_len, mc_len);
-                if session_key.is_none() {
-                    halt_crypto = true;
-                    halt_content = true;
+                match recover_session_key(auth, crypto, mode, pw_len, mc_len) {
+                    KeyRecovery::Key(key) => session_key = Some(key),
+                    KeyRecovery::KeyUnwrap => crypto_failure = Some("crypt.key_unwrap"),
+                    KeyRecovery::LowOrderPoint => crypto_failure = Some("crypt.low_order_point"),
+                    KeyRecovery::NoKey => crypto_failure = Some("crypt.no_key"),
                 }
             } else {
                 halt_crypto = true;
@@ -712,67 +734,75 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // ---- decrypt --------------------------------------------------------
     // The key itself was unwrapped above, because its success decides whether
     // the content checks can run at all.
-    if crypto_engaged && !halt_crypto {
-        checks.check("crypt.key_unwrap", session_key.is_some());
-        if let Some(key) = session_key {
-            for chunk in &real {
-                let sealable = SEALABLE_CHUNK_TYPES.contains(&&chunk.entry.ctype);
-                if sealable && chunk.entry.ctype != *b"LAYR" && chunk.entry.flags & SEALED_FLAG != 0
-                {
-                    match open_unit(
-                        &key,
-                        &cipher_id,
-                        &chunk.entry.ctype,
-                        0,
-                        stored(raw, chunk.entry),
-                    ) {
-                        Ok(plain) => {
-                            decrypted.insert(chunk.entry.offset, plain);
-                        }
-                        Err(_) => tag_ok = false,
-                    }
-                }
-            }
-            for chunk in &layr_chunks {
-                if chunk.entry.flags & SEALED_FLAG == 0 {
-                    continue;
-                }
-                let container = stored(raw, chunk.entry);
-                let frame = container
-                    .get(LAYR_HEADER_SIZE as usize..)
-                    .unwrap_or_default();
-                // §9.3: a `LAYR` frame's AAD binds the chunk's directory index,
-                // not a unit number inside the chunk - there is one unit, so an
-                // all-zero index would let two chunks' ciphertexts be swapped.
-                match open_unit(&key, &cipher_id, b"LAYR", chunk.index as u32, frame) {
-                    Ok(plain) => {
-                        layr_plain.insert(chunk.index, plain);
-                    }
-                    Err(_) => {
-                        // A frame that opens under some *other* directory index
-                        // is not corrupt: it was sealed against the wrong one,
-                        // which is the binding defect rather than a tag
-                        // failure. The plaintext it yields is the real one, so
-                        // the rest of the run still sees this file's content.
-                        match first_index_that_opens(
-                            &key,
-                            &cipher_id,
-                            frame,
-                            chunk.index,
-                            chunk_count as usize,
-                        ) {
-                            Some((index, plain)) => {
-                                unit_index_bound = false;
-                                layr_plain.insert(index, plain);
-                            }
-                            None => tag_ok = false,
-                        }
-                    }
-                }
-            }
-        } else {
+    if crypto_engaged {
+        if let Some(failure) = crypto_failure {
+            checks.check(failure, false);
             halt_crypto = true;
             halt_content = true;
+        } else if !halt_crypto {
+            checks.check("crypt.key_unwrap", session_key.is_some());
+            if let Some(key) = session_key {
+                for chunk in &real {
+                    let sealable = SEALABLE_CHUNK_TYPES.contains(&&chunk.entry.ctype);
+                    if sealable
+                        && chunk.entry.ctype != *b"LAYR"
+                        && chunk.entry.flags & SEALED_FLAG != 0
+                    {
+                        match open_unit(
+                            &key,
+                            &cipher_id,
+                            &chunk.entry.ctype,
+                            0,
+                            stored(raw, chunk.entry),
+                        ) {
+                            Ok(plain) => {
+                                decrypted.insert(chunk.entry.offset, plain);
+                            }
+                            Err(_) => tag_ok = false,
+                        }
+                    }
+                }
+                for chunk in &layr_chunks {
+                    if chunk.entry.flags & SEALED_FLAG == 0 {
+                        continue;
+                    }
+                    let container = stored(raw, chunk.entry);
+                    let frame = container
+                        .get(LAYR_HEADER_SIZE as usize..)
+                        .unwrap_or_default();
+                    // §9.3: a `LAYR` frame's AAD binds the chunk's directory index,
+                    // not a unit number inside the chunk - there is one unit, so an
+                    // all-zero index would let two chunks' ciphertexts be swapped.
+                    match open_unit(&key, &cipher_id, b"LAYR", chunk.index as u32, frame) {
+                        Ok(plain) => {
+                            layr_plain.insert(chunk.index, plain);
+                        }
+                        Err(_) => {
+                            // A frame that opens under some *other* directory index
+                            // is not corrupt: it was sealed against the wrong one,
+                            // which is the binding defect rather than a tag
+                            // failure. The plaintext it yields is the real one, so
+                            // the rest of the run still sees this file's content.
+                            match first_index_that_opens(
+                                &key,
+                                &cipher_id,
+                                frame,
+                                chunk.index,
+                                chunk_count as usize,
+                            ) {
+                                Some((index, plain)) => {
+                                    unit_index_bound = false;
+                                    layr_plain.insert(index, plain);
+                                }
+                                None => tag_ok = false,
+                            }
+                        }
+                    }
+                }
+            } else {
+                halt_crypto = true;
+                halt_content = true;
+            }
         }
     }
 
@@ -795,8 +825,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // A file whose key or tags did not check out is still validated
     // structurally, but its content is never parsed.
     if halt_content {
-        checks.check("__checks_complete", true);
-        return checks;
+        return checks.finish();
     }
     let content = Content {
         raw,
@@ -811,7 +840,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // carry the fields they look for, which is a second finding rather than a
     // reason to stop.
     let Some(meta_plain) = content.of(b"META") else {
-        return checks;
+        return checks.finish();
     };
     let meta_json = parse_json(&meta_plain);
     checks.check("meta.json", matches!(meta_json, Some(Value::Object(_))));
@@ -826,6 +855,15 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check(
         "meta.time_integer",
         time_fields_integer(&meta) && sectors_time_integer(sector_defs),
+    );
+    checks.check("tilt.amount_range", meta_tilt_amount_range_ok(&meta));
+    checks.check("tilt.speed_integer", meta_tilt_speed_integer_ok(&meta));
+    checks.check("tilt.capability_flag", meta_tilt_capability_ok(&meta));
+    checks.check("printer.tilt_flag", printer_tilt_flag_ok(&meta));
+    checks.check("meta.smart_kinematics", meta_smart_kinematics_ok(&meta));
+    checks.check(
+        "meta.simultaneous_tilt_lift",
+        meta_simultaneous_tilt_lift_ok(&meta),
     );
     checks.check(
         "meta.required_fields",
@@ -863,10 +901,10 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // its own ENCRYPTED bit (§4.6), independent of the file-level flag.
     if let Some(chunk) = first(&real, b"PROF") {
         let Some(prof_plain) = content.bytes(&chunk) else {
-            return checks;
+            return checks.finish();
         };
         let Some(prof) = parse_json(&prof_plain) else {
-            return checks;
+            return checks.finish();
         };
         let prof = if prof.is_object() {
             prof
@@ -874,6 +912,15 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
             Value::Object(serde_json::Map::new())
         };
         let settings = prof.get("settings");
+        checks.check(
+            "tilt.amount_range",
+            settings.is_none_or(tilt_amount_range_ok),
+        );
+        checks.check(
+            "tilt.speed_integer",
+            settings.is_none_or(tilt_speed_integer_ok),
+        );
+        checks.check("printer.tilt_flag", profile_tilt_flag_ok(&prof));
         checks.check(
             "prof.profile_identity",
             is_nonempty_string(prof.get("profile_name"))
@@ -935,7 +982,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         let mut plaintexts: Vec<Vec<u8>> = Vec::new();
         for chunk in &lrov_chunks {
             let Some(lrov_plain) = content.bytes(chunk) else {
-                return checks;
+                return checks.finish();
             };
             match parse_json(&lrov_plain) {
                 Some(Value::Object(fields)) => {
@@ -955,6 +1002,18 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 lrov_bodies.values().all(time_fields_integer),
             );
             checks.check("pwm.range", lrov_bodies.values().all(pwm_range_ok));
+            checks.check(
+                "tilt.amount_range",
+                lrov_bodies.values().all(tilt_amount_range_ok),
+            );
+            checks.check(
+                "tilt.speed_integer",
+                lrov_bodies.values().all(tilt_speed_integer_ok),
+            );
+            checks.check(
+                "tilt.capability_flag",
+                !lrov_bodies.values().any(has_nonzero_tilt) || printer_uses_tilting_vat_true(&meta),
+            );
             // §4.7: each `LROV` chunk is one `(layer, sector)`'s override set.
             // Two rules read that, and they are different defects, so they are
             // different verdicts - each recorded here in the order the corpus
@@ -1038,7 +1097,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         let mut previews = Vec::new();
         for chunk in &prev_entries {
             let Some(plain) = content.bytes(chunk) else {
-                return checks;
+                return checks.finish();
             };
             previews.push(plain);
         }
@@ -1058,7 +1117,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // file over its embedded scene, so loose mode records nothing here.
     if let Some(chunk) = first(&real, b"VOXL") {
         let Some(voxl) = content.bytes(&chunk) else {
-            return checks;
+            return checks.finish();
         };
         if strict {
             checks.check(
@@ -1078,6 +1137,8 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     // cannot satisfy the frame at all, so it is reported as a frame failure
     // rather than raised.
     let extd_entries = find(&real, b"EXTD");
+    let mut tilt_marker_count = 0usize;
+    let mut tilt_marker_ok = true;
     if !extd_entries.is_empty() {
         let mut extensions: Vec<Option<Vec<u8>>> = Vec::new();
         for chunk in &extd_entries {
@@ -1106,21 +1167,51 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
                 .iter()
                 .all(|chunk| (chunk.entry.flags & 0xFE00_00EF) == 0),
         );
-        // `critical` is reader-relative: a reader that does not implement the
-        // extension must refuse the file rather than print an approximation.
-        // This reference validator implements no extension semantics, so every
-        // critical EXTD is a file it must not accept.
+        let is_tilt = |chunk: &Chunk, blob: Option<&Vec<u8>>| -> bool {
+            let vendor = (chunk.entry.flags >> 8) & 0xFFFF;
+            vendor == 0 && blob.is_some_and(|blob| blob.len() >= 8 && &blob[4..8] == b"TILT")
+        };
+        // `critical` is reader-relative: this validator implements the ORA
+        // `TILT` marker, so a critical TILT is not an unknown critical
+        // extension, while every other critical EXTD is.
         checks.check(
             "extd.critical",
-            extd_entries
-                .iter()
-                .all(|chunk| (chunk.entry.flags & 0x0100_0000) == 0),
+            extd_entries.iter().enumerate().all(|(index, chunk)| {
+                chunk.entry.flags & 0x0100_0000 == 0 || is_tilt(chunk, extensions[index].as_ref())
+            }),
         );
+        for (index, chunk) in extd_entries.iter().enumerate() {
+            let blob = extensions[index].as_ref();
+            let vendor = (chunk.entry.flags >> 8) & 0xFFFF;
+            let is_type = blob.is_some_and(|blob| blob.len() >= 8 && &blob[4..8] == b"TILT");
+            if vendor == 0 && is_type {
+                tilt_marker_count += 1;
+                let critical = chunk.entry.flags & 0x0100_0000 != 0;
+                let version_ok = blob.and_then(|blob| u32_at(blob, 0)) == Some(1);
+                let empty = blob.is_some_and(|blob| blob.len() == 8);
+                let clear = chunk.entry.flags & SEALED_FLAG == 0 && chunk.entry.csz == 0;
+                if !(critical && version_ok && empty && clear) {
+                    tilt_marker_ok = false;
+                }
+            }
+        }
+        checks.check("extd.tilt_marker", tilt_marker_ok && tilt_marker_count <= 1);
         payloads.insert(
             *b"EXTD",
             Payload::Many(extensions.into_iter().flatten().collect()),
         );
     }
+    let performs_tilt = checks.timing.as_ref().is_some_and(|inputs| {
+        spans.iter().enumerate().any(|(layer, span)| {
+            sectors[span.clone()].iter().any(|entry| {
+                timing::resolve(inputs, layer as u32, entry.sector_id).performs_tilt_cycle()
+            })
+        })
+    });
+    checks.check(
+        "extd.tilt_presence",
+        performs_tilt == (tilt_marker_count == 1),
+    );
 
     // ---- ZDIC -----------------------------------------------------------
     let zdic_entries = find(&real, b"ZDIC");
@@ -1134,12 +1225,12 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
     checks.check("zdic.single", zdic_entries.len() <= 1);
     if let Some(chunk) = zdic_entries.first() {
         let Some(zdic) = content.bytes(chunk) else {
-            return checks;
+            return checks.finish();
         };
         let (Some(version), Some(declared_dict_id), Some(dict_size)) =
             (u32_at(&zdic, 0), u32_at(&zdic, 4), u32_at(&zdic, 8))
         else {
-            return checks;
+            return checks.finish();
         };
         dict_id = declared_dict_id;
         dictionary = at(&zdic, 12, u128::from(dict_size)).to_vec();
@@ -1153,7 +1244,7 @@ pub fn validate_bytes(raw: &[u8], strict: bool, crypto: Option<&CryptoBlock>) ->
         zdic_present = dict_size > 0;
     }
     let Ok(mut decoder) = Decoder::new(&dictionary) else {
-        return checks;
+        return checks.finish();
     };
 
     // ---- LAYR frames ----------------------------------------------------

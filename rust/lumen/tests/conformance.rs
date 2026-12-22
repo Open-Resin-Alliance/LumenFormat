@@ -13,8 +13,8 @@
 //!    layer - are recomputed from this crate's own parse of the same files.
 //! 3. **The layer pipeline agrees with the corpus' resolved timing.** For every
 //!    valid vector and every sampled `(layer, sector)` point its manifest entry
-//!    records, [`LumenFile::timing_for`] reproduces all sixteen numbers the
-//!    manifest pins: the `META` base values, the sector substitutions, the bottom
+//!    records, [`LumenFile::timing_for`] reproduces every value the manifest
+//!    pins: the `META` base values, the sector substitutions, the bottom
 //!    and transition blending, the `(layer, sector)`'s own `LROV` payload, and
 //!    the absent-field defaults of section 4.2. Those expectations were written
 //!    by the corpus generator, not by this crate.
@@ -96,6 +96,9 @@ struct ResolvedTimingPoint {
     wait_time_before_cure_ms: u32,
     wait_time_after_cure_ms: u32,
     wait_time_after_lift_ms: u32,
+    tilt_down_speed_deg_min: u32,
+    tilt_up_speed_deg_min: u32,
+    tilt_amount_pct: u32,
 }
 
 /// One `LAYR` chunk as the corpus' encoder planned it and wrote it.
@@ -760,6 +763,21 @@ fn resolved_timing_matches_the_manifest() {
                     point.wait_time_after_lift_ms,
                     resolved.wait_time_after_lift_ms,
                 ),
+                (
+                    "tilt_down_speed_deg_min",
+                    point.tilt_down_speed_deg_min,
+                    resolved.tilt_down_speed_deg_min,
+                ),
+                (
+                    "tilt_up_speed_deg_min",
+                    point.tilt_up_speed_deg_min,
+                    resolved.tilt_up_speed_deg_min,
+                ),
+                (
+                    "tilt_amount_pct",
+                    point.tilt_amount_pct,
+                    resolved.tilt_amount_pct,
+                ),
             ];
             for (field, expected, actual) in fields {
                 assert_eq!(
@@ -806,10 +824,31 @@ fn invalid_vectors_fail_the_check_they_pin() {
         let key = crypto_record.and_then(|record| session_key(&bytes, record));
 
         // A reader that holds the key verifies AEAD tags in both modes: an
-        // unauthenticated payload is not a strict-only defect.
-        let check = |level: Level| match key {
-            Some(key) => validate::validate_with_key(&bytes, level, key),
-            None => validate::validate(&bytes, level),
+        // unauthenticated payload is not a strict-only defect. Key-recovery
+        // defects live on the opening path, which is what installs a key or
+        // reports why no key can be recovered.
+        let recovery_check = matches!(
+            entry.expected_failure.as_str(),
+            "crypt.key_unwrap" | "crypt.no_key" | "crypt.low_order_point" | "crypt.recipient_entry"
+        );
+        let check = |level: Level| -> lumen::Result<()> {
+            if recovery_check {
+                if let Some(record) = crypto_record {
+                    if let Some(password) = record.password_utf8.as_deref() {
+                        return LumenFile::open_with_password(&bytes, level, password).map(|_| ());
+                    }
+                    if let Some(private) = record.local_recipient_private_key.as_deref() {
+                        let private = hex_bytes32(private);
+                        return LumenFile::open_with_machine_key(&bytes, level, &private)
+                            .map(|_| ());
+                    }
+                }
+                return LumenFile::open(&bytes, level).map(|_| ());
+            }
+            match key {
+                Some(key) => validate::validate_with_key(&bytes, level, key),
+                None => validate::validate(&bytes, level),
+            }
         };
 
         if entry.strict_only {
@@ -851,6 +890,9 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("presence.auth", Check::PresenceAuth),
         ("presence.zdic", Check::PresenceZdic),
         ("presence.ltbl", Check::PresenceLtbl),
+        ("presence.prof", Check::PresenceProf),
+        ("presence.lhas", Check::PresenceLhas),
+        ("presence.voxl", Check::PresenceVoxl),
         ("auth.cipher_known", Check::AuthCipherKnown),
         ("crypt.mode_empty", Check::CryptModeEmpty),
         ("crypt.password_section_len", Check::CryptPasswordSectionLen),
@@ -861,6 +903,15 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("crypt.unit_index_binding", Check::CryptUnitIndexBinding),
         ("meta.time_integer", Check::MetaTimeInteger),
         ("pwm.range", Check::PwmRange),
+        ("tilt.amount_range", Check::TiltAmountRange),
+        ("tilt.speed_integer", Check::TiltSpeedInteger),
+        ("tilt.capability_flag", Check::TiltCapabilityFlag),
+        ("printer.tilt_flag", Check::PrinterTiltFlag),
+        ("meta.smart_kinematics", Check::MetaSmartKinematics),
+        (
+            "meta.simultaneous_tilt_lift",
+            Check::MetaSimultaneousTiltLift,
+        ),
         ("meta.sectors_shape", Check::MetaSectorsShape),
         ("meta.sector_material_index", Check::MetaSectorMaterialIndex),
         ("prof.profile_type", Check::ProfProfileType),
@@ -881,6 +932,8 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("extd.ext_type", Check::ExtdExtType),
         ("extd.flags", Check::ExtdFlags),
         ("extd.critical", Check::ExtdCritical),
+        ("extd.tilt_marker", Check::ExtdTiltMarker),
+        ("extd.tilt_presence", Check::ExtdTiltPresence),
         ("ltbl.version", Check::LtblVersion),
         ("ltbl.layer_count", Check::LtblLayerCount),
         ("ltbl.entry_size", Check::LtblEntrySize),
@@ -940,6 +993,38 @@ fn check_by_name(name: &str) -> Option<Check> {
         ("crypt.recipient_entry", Check::CryptRecipientEntry),
         ("crypt.low_order_point", Check::CryptLowOrderPoint),
         ("crypt.no_key", Check::CryptNoKey),
+        ("header.magic", Check::HeaderMagic),
+        ("header.version", Check::HeaderVersion),
+        ("header.dir_offset", Check::HeaderDirOffset),
+        (
+            "header.total_uncompressed_size",
+            Check::HeaderTotalUncompressedSize,
+        ),
+        ("dir.descriptor", Check::DirDescriptor),
+        ("dir.overlap", Check::DirOverlap),
+        ("dir.chunk_extent", Check::DirChunkExtent),
+        ("dir.head_first", Check::DirHeadFirst),
+        ("presence.head", Check::PresenceHead),
+        ("presence.meta", Check::PresenceMeta),
+        ("presence.layr", Check::PresenceLayr),
+        ("head.version", Check::HeadVersion),
+        ("head.total_layers", Check::HeadTotalLayers),
+        ("head.layer_height", Check::HeadLayerHeight),
+        ("head.build_dims", Check::HeadBuildDims),
+        ("head.display_pixels", Check::HeadDisplayPixels),
+        ("auth.version", Check::AuthVersion),
+        ("auth.frame", Check::AuthFrame),
+        ("meta.json", Check::MetaJson),
+        ("meta.version", Check::MetaVersion),
+        ("meta.required_fields", Check::MetaRequiredFields),
+        ("meta.exposure", Check::MetaExposure),
+        ("meta.layer_height", Check::MetaLayerHeight),
+        ("meta.materials_shape", Check::MetaMaterialsShape),
+        ("meta.cure_curve", Check::MetaCureCurve),
+        ("meta.temperature_range", Check::MetaTemperatureRange),
+        ("zdic.version", Check::ZdicVersion),
+        ("ree.planes", Check::ReePlanes),
+        ("ree.no_trailing_bytes", Check::ReeNoTrailingBytes),
     ];
     NAMES
         .iter()

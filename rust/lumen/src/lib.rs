@@ -1,4 +1,4 @@
-//! A reference implementation of the LUMEN print file format, version 1.0.
+//! A reference implementation of the LUMEN print file format, version 1.1.
 //!
 //! LUMEN is the Open Resin Alliance's resin (MSLA) print format; the normative
 //! specification lives beside this crate, in `spec/`. This crate is a consumer

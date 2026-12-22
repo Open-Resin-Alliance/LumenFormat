@@ -21,9 +21,10 @@ import lumenStandardMaterialSettings from './materialSettings/settings_standard.
  *
  * The format needs one mode: META always carries both the lift and the retract
  * segment, and the `lumen.*` namespace the encoder reads is already the
- * everything set, so a second mode would describe the same settings twice. A
- * tilting vat's motion belongs to the printer's firmware, and META's lift and
- * retract values stay required, so there is no tilting page either.
+ * everything set, so a second mode would describe the same settings twice. The
+ * v1.1 vat-tilt fields are optional META fields in that same namespace, so the
+ * Motion tab carries them alongside the lift and retract rather than a separate
+ * mode; a profile leaves them at zero when its printer does not tilt.
  *
  * The source still goes through the differential resolver the other formats use, so a
  * later mode can inherit these tabs by name.

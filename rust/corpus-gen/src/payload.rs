@@ -227,44 +227,67 @@ impl ProfOverrides {
 /// PROF (spec 4.3): a reusable print profile, with META's field names under
 /// `settings`.
 pub fn prof(settings_extra: ProfSettings, overrides: ProfOverrides) -> Vec<u8> {
+    prof_with(settings_extra, overrides, &[], &[])
+}
+
+/// PROF with extra settings fields and top-level profile fields, used by the
+/// V1.1 tilt-profile vectors.
+pub fn prof_with(
+    settings_extra: ProfSettings,
+    overrides: ProfOverrides,
+    extra_settings: &[(&str, Value)],
+    extra_top: &[(&str, Value)],
+) -> Vec<u8> {
+    let defaults = [
+        ("normal_exposure_ms", Value::from(2500)),
+        ("bottom_exposure_ms", Value::from(32000)),
+        ("bottom_layer_count", Value::from(5)),
+        ("transition_layer_count", Value::from(8)),
+        ("layer_height_um", Value::from(50)),
+        ("lift_slow_distance_um", Value::from(5000)),
+        ("lift_slow_speed_um_min", Value::from(65000)),
+        ("lift_fast_distance_um", Value::from(3000)),
+        ("lift_fast_speed_um_min", Value::from(200000)),
+        ("retract_fast_distance_um", Value::from(4000)),
+        ("retract_fast_speed_um_min", Value::from(150000)),
+        ("retract_slow_distance_um", Value::from(2000)),
+        ("retract_slow_speed_um_min", Value::from(180000)),
+        ("bottom_lift_slow_distance_um", Value::from(6000)),
+        ("bottom_lift_slow_speed_um_min", Value::from(50000)),
+        ("bottom_retract_fast_distance_um", Value::from(6000)),
+        ("bottom_retract_fast_speed_um_min", Value::from(100000)),
+        ("wait_time_before_cure_ms", Value::from(1000)),
+        ("wait_time_after_cure_ms", Value::from(0)),
+        ("wait_time_after_lift_ms", Value::from(500)),
+        ("light_pwm", Value::from(255)),
+        ("chamber_temperature_c", Value::from(30.0)),
+        ("vat_temperature_c", Value::from(28.0)),
+        (
+            "cure_curve",
+            obj!["dp_um" => 120, "ec_mj_cm2" => 7.5, "e0_mj_cm2" => 3.0],
+        ),
+    ];
     let settings = json::merge(
-        obj![
-            "normal_exposure_ms" => 2500,
-            "bottom_exposure_ms" => 32000,
-            "bottom_layer_count" => 5,
-            "transition_layer_count" => 8,
-            "layer_height_um" => 50,
-            "lift_slow_distance_um" => 5000,
-            "lift_slow_speed_um_min" => 65000,
-            "lift_fast_distance_um" => 3000,
-            "lift_fast_speed_um_min" => 200000,
-            "retract_fast_distance_um" => 4000,
-            "retract_fast_speed_um_min" => 150000,
-            "retract_slow_distance_um" => 2000,
-            "retract_slow_speed_um_min" => 180000,
-            "bottom_lift_slow_distance_um" => 6000,
-            "bottom_lift_slow_speed_um_min" => 50000,
-            "bottom_retract_fast_distance_um" => 6000,
-            "bottom_retract_fast_speed_um_min" => 100000,
-            "wait_time_before_cure_ms" => 1000,
-            "wait_time_after_cure_ms" => 0,
-            "wait_time_after_lift_ms" => 500,
-            "light_pwm" => 255,
-            "chamber_temperature_c" => 30.0,
-            "vat_temperature_c" => 28.0,
-            "cure_curve" => obj!["dp_um" => 120, "ec_mj_cm2" => 7.5, "e0_mj_cm2" => 3.0],
-        ],
-        &settings_extra.entries(),
+        json::obj(defaults.to_vec()),
+        &settings_extra
+            .entries()
+            .into_iter()
+            .chain(extra_settings.iter().cloned())
+            .collect::<Vec<_>>(),
     );
 
-    let profile = json::merge(
-        obj![
-            "profile_name" => "LumenFormat test profile",
-            "profile_version" => "1.0.0",
-            "profile_type" => "combined",
-            "profile_uuid" => "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
-            "settings" => settings,
-            "materials" => vec![obj![
+    let profile = [
+        ("profile_name", Value::from("LumenFormat test profile")),
+        ("profile_version", Value::from("1.0.0")),
+        ("profile_type", Value::from("combined")),
+        (
+            "profile_uuid",
+            Value::from("3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
+        ),
+        ("settings", settings),
+        (
+            "materials",
+            Value::from(vec![obj![
                 "name" => "ABS-Like Grey",
                 "brand" => "DragonFruit",
                 "family" => "abs-like",
@@ -272,11 +295,21 @@ pub fn prof(settings_extra: ProfSettings, overrides: ProfOverrides) -> Vec<u8> {
                 "color_rgba" => vec![128, 128, 128, 255],
                 "bottle_price" => 29.99,
                 "bottle_capacity_ml" => 1000,
-            ]],
-            "scale_compensation_pct" => obj!["x" => 0.5, "y" => 0.5, "z" => 0.0],
-            "extra" => json::obj(Vec::new()),
-        ],
-        &overrides.entries(),
+            ]]),
+        ),
+        (
+            "scale_compensation_pct",
+            obj!["x" => 0.5, "y" => 0.5, "z" => 0.0],
+        ),
+        ("extra", json::obj(Vec::new())),
+    ];
+    let profile = json::merge(
+        json::obj(profile.to_vec()),
+        &overrides
+            .entries()
+            .into_iter()
+            .chain(extra_top.iter().cloned())
+            .collect::<Vec<_>>(),
     );
     json::dumps(&profile)
 }

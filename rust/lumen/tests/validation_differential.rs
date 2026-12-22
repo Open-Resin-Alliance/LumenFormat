@@ -62,7 +62,7 @@ mod old {
                 "layer mask data is empty: the empty-layer form carries no bytes",
             ));
         };
-        let mut reader = Reader::checked(stream, Check::ReeVarint);
+        let mut reader = Reader::checked(stream, Check::ReeDataSize);
         let pixels = match tag {
             TAG_BINARY => decode_binary(&mut reader, total_pixels, strict)?,
             TAG_GRAYSCALE => decode_grayscale(&mut reader, total_pixels, strict)?,

@@ -2,7 +2,7 @@
 
 Byte-exact `.lumen` files plus an independent validator, for implementations of
 [`../spec/01-overview.md`](../spec/01-overview.md). The vectors are written against
-LUMEN v1.0 and are validated against it.
+LUMEN v1.1 and are validated against it.
 
 ## Layout
 
@@ -74,11 +74,11 @@ So this corpus pins:
 ## Validation levels
 
 Every valid vector is accepted at both levels, and every invalid vector fails at the level
-its check names, which is `Loose` unless the manifest marks it `strict_only`. The eight
+its check names, which is `Loose` unless the manifest marks it `strict_only`. The fourteen
 `strict_only` vectors take the opposite direction as well: the corpus asserts that a loose
 read **accepts** them, so the loose/strict split is pinned rather than described. A third
 party self-testing against this corpus should therefore run its own reader twice - once
-loose, expecting `valid/` to pass and the eight `strict_only` files to pass too, and once
+loose, expecting `valid/` to pass and the fourteen `strict_only` files to pass too, and once
 strict, expecting every file in `invalid/` to fail the check its manifest entry names.
 
 Re-running `make_vectors` under a different zstd version may change
@@ -136,12 +136,14 @@ layer 2 and sector 1's own ends at layer 5.
 | `encrypted-password` | 32 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM: an Argon2id-wrapped session key, a sealed dictionary and metadata, and two LAYR chunks whose frames are sealed one by one under the directory index of the chunk that carries each. |
 | `encrypted-machine` | 4 | 1 | ChaCha20-Poly1305, machine binding | Machine-mode ChaCha20-Poly1305 with three recipient entries: a foreign machine, a decoy entry for our own fingerprint whose ephemeral key is the low-order point, and the real entry. A reader that unwraps the decoy without rejecting the all-zero shared secret recovers a different session key and cannot decrypt the file. |
 | `encrypted-both` | 6 | 6 | AES-256-GCM, password, machine binding | Both wrapping modes set in one AUTH chunk, with two sectors whose frames are sealed one by one, each under the directory index of the chunk that carries it. |
-| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, and a settings block reusing META's field names, including the experimental cure curve. |
+| `print-profile` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed PROF chunk: profile identity, a material library, a settings block reusing META's field names (including the experimental cure curve, V1.1 tilt fields and heat-soak waits), and a tilting-vat printer definition. |
 | `layer-overrides` | 10 | 2 | - | Ten layers of one sector with four LROV chunks: one layer with a delta of its own, a range of three whose middle layer carries one field more - so its neighbours share one chunk and it cannot - and a second range of three whose delta is identical on every layer, which is one chunk named by all three. An entry names one chunk or none, so nothing folds: the middle layer resolves from its own set while its neighbours resolve from the shared one. |
 | `lrov-per-pair` | 5 | 1 | - | Five layers of one sector whose three overridden layers carry the very same delta, written as one chunk per pair. Sharing an override chunk is the encoder's choice rather than a rule, so a file that names a different chunk for every pair - and no chunk twice - has to keep working: a reader applies what each entry names either way. |
 | `previews` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with two PREV chunks: a large preview in the clear and a sealed icon. Preview sealing is optional even when the file is encrypted, so both forms are valid in the same file. |
 | `embedded-scene` | 4 | 2 | AES-256-GCM, password | Password-mode AES-256-GCM with a sealed VOXL chunk: the scene bytes are copied in and must come back out unchanged, while LUMEN itself never parses them. |
 | `extensions` | 4 | 2 | - | Two non-critical EXTD chunks - one reserved ORA type code and one vendor extension whose vendor id is unregistered, which section 4.12.1 permits - exercising the frame, the vendor id and critical flag bit, and the rule that readers skip extensions they do not implement. |
+| `tilting-vat` | 6 | 2 | - | Six layers with an active tilting-vat cycle: independent down and up tilt speeds, `simultaneous_tilt_lift` true, chamber and vat temperature targets with heat-soak waits, bottom tilt values blended through the transition layer, `smart_kinematics` true, `printer.uses_tilting_vat` true, one LROV override changing tilt on layer 2, and the required clear critical ORA `TILT` marker. |
+| `tilting-vat-idle` | 2 | 1 | - | A declared tilting-vat printer with non-zero tilt speeds but zero tilt amount: no tilt cycle is performed, so no `TILT` marker is present. |
 
 ## Invalid vectors
 
@@ -212,14 +214,84 @@ layer 2 and sector 1's own ends at layer 5.
 | `extd-truncated` | An EXTD payload is four bytes, too short to carry ext_version and ext_type. | `extd.frame` |
 | `extd-reserved-flags` | An EXTD chunk sets reserved flag bit 0, which must be 0. | `extd.flags` |
 | `extd-type-nonascii` | An EXTD ext_type is four non-ASCII bytes, so no reader can name the extension. | `extd.ext_type` |
+| `presence-prof-duplicate` | The file carries two PROF chunks, while the profile chunk is a singleton. | `presence.prof` |
+| `presence-lhas-duplicate` | The file carries two LHAS chunks, while the hash tree chunk is a singleton. | `presence.lhas` |
+| `presence-voxl-duplicate` | The file carries two VOXL chunks, while the embedded scene chunk is a singleton. | `presence.voxl` |
+| `tilt-amount-range` | META.tilt_amount_pct is 101, outside the integer percentage range 0..=100. | `tilt.amount_range` |
+| `tilt-speed-integer` | META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute. | `tilt.speed_integer` |
+| `tilt-capability-flag` | META carries active tilt fields while printer.uses_tilting_vat is false. | `tilt.capability_flag` |
+| `tilt-lrov-capability` | An LROV override activates tilt while META.printer.uses_tilting_vat is false. | `tilt.capability_flag` |
+| `printer-tilt-flag` | META.printer.uses_tilting_vat is a string rather than a JSON boolean. | `printer.tilt_flag` |
+| `prof-tilt-flag` | PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false. | `printer.tilt_flag` |
+| `meta-smart-kinematics` | META.smart_kinematics is the integer 1 rather than a JSON boolean. | `meta.smart_kinematics` |
+| `meta-simultaneous-tilt-lift` | META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean. | `meta.simultaneous_tilt_lift` |
+| `extd-tilt-missing` | The file performs a vat tilt cycle but carries no critical ORA TILT marker. | `extd.tilt_presence` |
+| `extd-tilt-extra` | The file carries a critical ORA TILT marker although no layer performs a tilt cycle. | `extd.tilt_presence` |
+| `extd-tilt-marker` | The ORA TILT marker declares ext_version 2 instead of 1. | `extd.tilt_marker` |
+| `extd-tilt-duplicate` | The file carries two ORA TILT markers, while at most one is allowed. | `extd.tilt_marker` |
 | `sealed-without-auth` | META's descriptor sets the encrypted bit while the file header does not, so the file carries no AUTH chunk and no key could open it. | `crypt.chunk_flags` |
+| `trailer-magic` | The trailer's magic is XXXX rather than LEND. | `trailer.magic` |
+| `header-magic` | The file header does not begin with the LUMN magic. | `header.magic` |
+| `header-version` | The file header declares container version 2. | `header.version` |
+| `header-dir-offset` | The directory offset points at the end of the file. | `header.dir_offset` |
+| `header-flags-reserved` | The file header sets reserved flag bit 0. | `header.flags_reserved` |
+| `header-total-uncompressed-size` | The header's total uncompressed size is one byte more than the entries sum to. | `header.total_uncompressed_size` |
+| `dir-overlap` | The second chunk's descriptor points at offset 32, overlapping the HEAD chunk. | `dir.overlap` |
+| `dir-chunk-extent` | The last chunk's descriptor places its payload past the end of the file. | `dir.chunk_extent` |
+| `dir-head-first` | The HEAD chunk is not the first descriptor in the directory. | `dir.head_first` |
+| `presence-head` | The file carries no HEAD chunk; its first descriptor names HEDX. | `presence.head` |
+| `presence-meta` | The file carries no META chunk. | `presence.meta` |
+| `presence-layr` | The file carries no LAYR chunk. | `presence.layr` |
+| `head-version` | HEAD.head_version is 2, which no reader implements. | `head.version` |
+| `head-total-layers` | HEAD declares zero total layers. | `head.total_layers` |
+| `head-layer-height` | HEAD.layer_height_um is zero. | `head.layer_height` |
+| `head-build-dims` | HEAD.build_height_um is zero. | `head.build_dims` |
+| `head-display-pixels` | HEAD.display_width_px is zero. | `head.display_pixels` |
+| `meta-json` | The META payload is not JSON. | `meta.json` |
+| `meta-version` | META.meta_version is 2, which no reader implements. | `meta.version` |
+| `meta-required-fields` | META omits the required normal_exposure_ms field. | `meta.required_fields` |
+| `meta-exposure` | META.normal_exposure_ms is zero. | `meta.exposure` |
+| `meta-layer-height` | META.layer_height_um is zero. | `meta.layer_height` |
+| `meta-materials-shape` | META.materials is an empty array. | `meta.materials_shape` |
+| `meta-cure-curve` | META.cure_curve.dp_um is zero. | `meta.cure_curve` |
+| `meta-temperature-range` | META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120. | `meta.temperature_range` |
+| `meta-heat-soak-fractional` | META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds. | `meta.time_integer` |
+| `prof-settings-time-integer` | PROF.settings.wait_time_before_cure_ms is 500.5, not a whole number of milliseconds. | `prof.settings_time_integer` |
+| `ltbl-version` | LTBL.table_version is 2, which no reader implements. | `ltbl.version` |
+| `ltbl-entry-size` | LTBL.entry_size is 27, below the 28-byte v1 entry. | `ltbl.entry_size` |
+| `ltbl-layer-count` | LTBL describes six layers while HEAD declares five. | `ltbl.layer_count` |
+| `zdic-version` | ZDIC.zdic_version is 2, which no reader implements. | `zdic.version` |
+| `zdic-dict-size` | ZDIC.dict_size is 112641 bytes, above zstd's 112640-byte maximum. | `zdic.dict_size` |
+| `zdic-single` | The file carries two ZDIC chunks. | `zdic.single` |
+| `lhas-frame` | LHAS declares seven leaves while the payload holds six. | `lhas.frame` |
+| `lhas-hash-algorithm` | LHAS.hash_algorithm is 2 rather than SHA-256 (0x01). | `lhas.hash_algorithm` |
+| `lhas-layer-count` | LHAS declares five layers while HEAD declares six. | `lhas.layer_count` |
+| `auth-version` | AUTH.auth_version is 2, which no reader implements. | `auth.version` |
+| `auth-frame` | AUTH declares a four-gigabyte password section while the chunk carries far less. | `auth.frame` |
+| `ree-tag` | Layer 0 carries unknown encoding tag 0x04. | `ree.tag` |
+| `ree-varint` | Layer 0's binary stream ends inside the run_count varint. | `ree.varint` |
+| `ree-data-size` | Layer 0's stored stream is a tag byte with no body, so its slice is shorter than the stream it starts. | `ree.data_size` |
+| `ree-first-value` | Binary REE layer 0 carries first_value 0x7F, neither 0x00 nor 0xFF. | `ree.first_value` |
+| `ree-planes` | Binary REE layer 0 has plane 1 non-empty while plane 0 is empty. | `ree.planes` *(strict)* |
+| `ree-run-lengths` | Binary REE layer 0 stores a zero-length run. | `ree.run_lengths` *(strict)* |
+| `ree-grayscale-runs` | Grayscale REE layer 0 repeats value 0x64 in adjacent runs. | `ree.grayscale_runs` *(strict)* |
+| `ree-grayscale-all-binary` | Grayscale REE layer 0 holds only 0x00/0xFF pixels, where tag 0x00 is required. | `ree.grayscale_all_binary` *(strict)* |
+| `ree-split-threshold` | Split REE layer 0 carries overlay value 0x10 over an 0xFF core, so it thresholds to the other binary value. | `ree.split_threshold` *(strict)* |
+| `ree-split-positions` | Split REE layer 0's two overlay positions repeat the same pixel. | `ree.split_positions` |
+| `ree-end-positions` | Binary REE layer 0's first stored run ends 3073 pixels into a 3072-pixel layer. | `ree.end_positions` |
+| `ree-no-trailing-bytes` | Layer 0's binary stream is followed by one unreferenced byte inside its stored slice. | `ree.no_trailing_bytes` |
+| `sector-partition` | Layer 0's two sector masks expose overlapping pixels 50..100. | `sector.partition` *(strict)* |
+| `crypt-key-unwrap` | The password section's wrapped session key is altered by one bit, so AES-256-KW unwrap fails under the correct password. | `crypt.key_unwrap` |
+| `crypt-no-key` | The machine section carries only a foreign recipient entry, so this machine's key matches no entry. | `crypt.no_key` |
+| `crypt-low-order-point` | The only entry matching this machine's fingerprint uses a low-order ephemeral key, so every matching exchange yields the all-zero shared secret. | `crypt.low_order_point` |
 
 ## Check names
 
 Checks are named `<group>.<rule>`, mirroring section 11:
 `trailer.*`, `header.*`, `dir.*`, `presence.*`, `head.*`, `auth.*`,
-`meta.*`, `prof.*`, `lrov.*`, `prev.*`, `voxl.*`, `extd.*`, `ltbl.*`,
-`layr.*`, `zdic.*`, `lhas.*`, `ree.*`, `sector.*`, `crypt.*`.
+`meta.*`, `printer.*`, `tilt.*`, `prof.*`, `lrov.*`, `prev.*`, `voxl.*`,
+`extd.*`, `ltbl.*`, `layr.*`, `zdic.*`, `lhas.*`, `ree.*`, `sector.*`,
+`crypt.*`.
 
 Every `*_ms` duration is checked by the chunk that carries it: `meta.time_integer`
 (which also covers the durations in `META.sectors`), `prof.settings_time_integer`
@@ -297,9 +369,10 @@ decrypt the file at all. Only entry 2 recovers the real key.
   5-31 reserved, and there may be several `PREV` chunks in a file.
 - `EXTD` is pinned at the frame level: `ext_version`, `ext_type`, the `vendor_id` field
   and the `critical` bit, plus the rule that a reader must refuse a critical extension it
-  does not implement. This validator implements none, so any critical extension fails
-  here - the check is deliberately reader-relative. Extension payloads themselves are
-  vendor-defined: they are copied through, never interpreted.
+  does not implement. This validator implements only the clear, uncompressed ORA `TILT`
+  marker, so every other critical extension fails here - the check is deliberately
+  reader-relative. Extension payloads themselves are vendor-defined: they are copied
+  through, never interpreted.
 - The `VOXL` vector pins the transport contract only: the scene is copied in and must
   come back out byte for byte, and LUMEN never parses it. Its payload is a synthetic
   V1 document rather than a real slice, which is sufficient precisely because the chunk

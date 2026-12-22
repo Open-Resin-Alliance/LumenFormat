@@ -8,9 +8,11 @@
 
 LUMEN is the Open Resin Alliance's open print file format for resin (MSLA) 3D printing:
 run-end encoded layer masks in independently compressed zstd frames, human-inspectable JSON
-metadata in typed chunks, multi-material sectors, per-layer settings, and optional
-authenticated encryption. It is the native output format of the **DragonFruit** slicer and
-the print format **Odyssey** firmware consumes through its **Orion** frontend.
+metadata in typed chunks, multi-material sectors, per-layer settings, optional tilting-vat
+motion, simultaneous tilt and platform motion, thermal heat-soak waits, sensor-adaptive
+kinematics, and optional authenticated encryption. It is the
+native output format of the **DragonFruit** slicer and the print format **Odyssey** firmware
+consumes through its **Orion** frontend.
 
 This repository is the specification, plus everything that keeps it honest: the normative
 text under [`spec/`](spec/), the byte-exact conformance corpus under
@@ -19,8 +21,10 @@ text under [`spec/`](spec/), the byte-exact conformance corpus under
 corpus, and the corpus is the contract the specification publishes - so CI runs them
 against each other on every change.
 
-> **LUMEN v1.0 is published.** Its text is immutable: [`status.json`](status.json) names the
-> git tag `v1.0` that holds it, and every later change ships as a new revision ([§10.3](spec/16-versioning.md#103-change-control)).
+> **LUMEN v1.1 is a draft revision.** A draft may be revised in place, so check
+> [`status.json`](status.json) before depending on a detail. LUMEN v1.0 is published and
+> immutable at the git tag `v1.0` that holds its text; every later change ships as a new
+> revision ([§10.3](spec/16-versioning.md#103-change-control)).
 
 ## Table of Contents
 
@@ -39,11 +43,11 @@ against each other on every change.
 
 | Property | Value |
 |----------|-------|
-| Extension | `.lumen` |
+| Extension | `.lumen` (canonical; vendor alternatives are discouraged, §2.2) |
 | Media type | `application/vnd.openresin.lumen` (vendor tree) |
 | Magic bytes | `LUMN` (`0x4C 0x55 0x4D 0x4E`) |
-| Container version | `header.version = 1` for LUMEN v1.0 |
-| Units | Micrometers (`um`), micrometers per minute (`um/min`) and milliseconds (`ms`); whole seconds for the Unix timestamp and the estimated print time. Lengths, speeds and durations are integers |
+| Container version | `header.version = 1` for LUMEN v1.1 |
+| Units | Micrometers (`um`), micrometers per minute (`um/min`), milliseconds (`ms`), degrees per minute (`deg/min`) for vat tilt and integer percent (`pct`, `0`-`100`) for tilt amount; seconds (`s`) only for the Unix timestamp and the estimated print time. Lengths, speeds, durations and tilt amounts are integers |
 
 The format is built on six principles (§1): compression efficiency first, human-inspectable
 metadata, extensible by design, multi-material from the ground up, per-layer settings, and
@@ -58,7 +62,7 @@ replacement for CTB or GOO - it needs firmware that implements it (§1.1).
 Where the formats it is meant to replace were reverse-engineered from proprietary
 ecosystems, LUMEN is designed from first principles: a chunk directory at the end of the
 file, a single `header.version` lineage, and no constraints kept for legacy compatibility.
-§12 places the result beside CTB v5, GOO, AFZ and NanoDLP.
+§12 places the result beside CTB v5, GOO, Anycubic ZIP and NanoDLP.
 
 ## What is in this repository
 
@@ -91,7 +95,7 @@ chunk group can be read on its own.
 | [`02-file-structure.md`](spec/02-file-structure.md) | §3 | Header, chunk directory at the end of the file, trailer |
 | [`03-chunks.md`](spec/03-chunks.md) | §4 | The chunk type summary: what each chunk is for, required to write, mandatory to honor |
 | [`04-head.md`](spec/04-head.md) | §4.1 | `HEAD`: display dimensions, build volume, layer count |
-| [`05-meta.md`](spec/05-meta.md) | §4.2 | `META`: exposure, motion, waits, PWM, materials, sectors |
+| [`05-meta.md`](spec/05-meta.md) | §4.2 | `META`: exposure, motion, vat tilt, waits, smart kinematics, PWM, materials, sectors |
 | [`06-prof.md`](spec/06-prof.md) | §4.3 | `PROF`: a named, reusable print profile |
 | [`07-chunk-auth.md`](spec/07-chunk-auth.md) | §4.4 | `AUTH`, password and machine-binding sections |
 | [`08-print-control.md`](spec/08-print-control.md) | §4.5-4.6 | `LROV`, `PREV` |
@@ -104,7 +108,7 @@ chunk group can be read on its own.
 | [`15-encryption.md`](spec/15-encryption.md) | §9 | AEAD framing, Argon2id passwords, X25519 machine binding |
 | [`16-versioning.md`](spec/16-versioning.md) | §10 | Revision numbering, forward compatibility, change control |
 | [`17-validation.md`](spec/17-validation.md) | §11 | Every check a conforming reader runs, loose and strict |
-| [`18-comparison.md`](spec/18-comparison.md) | §12 | LUMEN against CTB, GOO, AFZ and NanoDLP |
+| [`18-comparison.md`](spec/18-comparison.md) | §12 | LUMEN against CTB, GOO, Anycubic ZIP and NanoDLP |
 | [`19-appendix-a-example.md`](spec/19-appendix-a-example.md) | Appendix A | The example files the reference implementation writes, layout by layout |
 | [`20-appendix-b-encoder.md`](spec/20-appendix-b-encoder.md) | Appendix B | The reference implementation: the crate and the slicer adapter that ships |
 | [`21-appendix-c-references.md`](spec/21-appendix-c-references.md) | Appendix C | Standards, RFCs and related format specifications |
@@ -121,8 +125,9 @@ everything, and keep §11 open as their test plan.
 [`status.json`](status.json) is the machine-readable answer to "which revision is this, and
 is it finished". The website reads it, so the specification published at
 <https://openresin.org/specs/lumen> is the one this repository declares - the declaration,
-not a push, is what publishes a revision. LUMEN v1.0 is published: `status` is `published`
-and `stable` names the git tag `v1.0`, which holds the text of the revision.
+not a push, is what publishes a revision. LUMEN v1.1 is a draft: `status` is `draft`, and
+`stable` names the git tag `v1.0`, the published revision whose text stays immutable while
+v1.1 is revised in place.
 
 | Field | Meaning |
 |-------|---------|
@@ -138,7 +143,7 @@ later change as a new revision:
 | Class | What it covers | Ships as |
 |-------|----------------|----------|
 | **Correction** | Text that contradicts another part, a wrong offset, length or unit, an undefined term, an ambiguity two conforming implementations could read two ways | `v1.0.1` |
-| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or check a reader may skip | `v1.1`, `header.version` unchanged |
+| **Additive** | A new optional chunk type, JSON key, reserved code, extension type, or check a reader may skip; a mechanism whose omission would change output uses a critical extension marker so older readers refuse | `v1.1`, `header.version` unchanged |
 | **Breaking** | A different layout for an existing field, a changed meaning for an existing value, a removed field, or different algorithm constants | `v2.0`, with `header.version = 2` |
 
 So an implementation can name the revision it was written against and be understood. A
@@ -153,15 +158,15 @@ independently of the specification's own encoder:
 
 | Path | Contents |
 |------|----------|
-| `valid/*.lumen` | 16 files a conforming reader must accept, each pinning the structures it contains |
-| `invalid/*.lumen` | 66 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
+| `valid/*.lumen` | 18 files a conforming reader must accept, each pinning the structures it contains |
+| `invalid/*.lumen` | 135 files a conforming reader must reject, each failing the check its manifest entry names, which is the first one the validator order reaches |
 | `manifest.json` | Golden data for every vector: sizes, offsets, the layer table, each `LAYR` chunk's frame, per-layer hashes, Merkle root, CRC-32C, the timing a conforming reader must resolve for a sample of `(layer, sector)` points, and the credentials for encrypted vectors |
 | [`rust/corpus-gen/`](rust/corpus-gen/) | `make_vectors`: reference encoder that regenerates the corpus from the specification |
 | [`rust/corpus/`](rust/corpus/) | `verify_vectors`: independent reader and validator, sharing no code with the generator. `cross_check` runs it against files the reference crate wrote |
 
 Because the generator and the validator share no code, and neither depends on the reference
 crate, agreement between them is evidence that the specification is unambiguous rather than
-that one module is self-consistent. Eight invalid vectors are marked `strict_only`: their
+that one module is self-consistent. Fourteen invalid vectors are marked `strict_only`: their
 defect is invisible to a loose-mode reader, and the corpus asserts that a loose read accepts
 them, which pins the loose/strict distinction itself.
 
@@ -200,7 +205,7 @@ published on crates.io, and this repository is the source of that release:
 
 ```toml
 [dependencies]
-lumen-format = "1.0"
+lumen-format = "1.1"
 # Or from a checkout. DragonFruit takes this route, where this repository is the
 # plugins/lumen submodule and the plugin and the crate stay in step:
 lumen-format = { path = "plugins/lumen/rust/lumen" }

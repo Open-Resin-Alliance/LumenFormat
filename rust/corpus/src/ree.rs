@@ -263,7 +263,7 @@ fn read_array(planes: &mut Planes<'_>, count: u128) -> Result<Vec<u128>, DecodeE
 fn check_leftover(planes: &Planes<'_>, violations: &mut Vec<Violation>) {
     if planes.leftover() {
         violations.push(violation(
-            "ree.no_trailing_bytes",
+            "ree.planes",
             "a plane byte is not part of any varint",
         ));
     }
@@ -442,6 +442,14 @@ pub fn split(body: &[u8], total: usize) -> Result<(Vec<u8>, usize, Vec<Violation
     for (&position, &value) in positions.iter().zip(values) {
         if position >= total as u128 {
             return Err(OVERLAY_PAST_TOTAL);
+        }
+        let core = mask[position as usize];
+        let thresholded = if value >= 128 { 255 } else { 0 };
+        if value == 0x00 || value == 0xFF || thresholded != core {
+            violations.push(violation(
+                "ree.split_threshold",
+                "overlay value is binary or does not threshold to the core run it sits in",
+            ));
         }
         mask[position as usize] = value;
     }

@@ -68,7 +68,7 @@ const PWM_MAX: u32 = 255;
 /// They are listed rather than taken from [`Timing`] because the rule is checked
 /// against the raw JSON, before the typed parse: a `*_ms` key the namespace does
 /// not define is an unknown field, which is preserved rather than measured.
-const TIME_MS_FIELDS: [&str; 8] = [
+const TIME_MS_FIELDS: [&str; 10] = [
     "normal_exposure_ms",
     "bottom_exposure_ms",
     "wait_time_before_cure_ms",
@@ -77,6 +77,8 @@ const TIME_MS_FIELDS: [&str; 8] = [
     "bottom_wait_time_before_cure_ms",
     "bottom_wait_time_after_cure_ms",
     "bottom_wait_time_after_lift_ms",
+    "chamber_heat_soak_wait_ms",
+    "vat_heat_soak_wait_ms",
 ];
 
 /// META's own duration, informational and outside the namespace a sector
@@ -85,6 +87,24 @@ const TIME_MS_FIELDS: [&str; 8] = [
 /// one duration in whole seconds rather than milliseconds: an estimate that
 /// spans hours has no millisecond precision to report.
 const ESTIMATED_PRINT_TIME_SEC: &str = "estimated_print_time_sec";
+
+/// V1.1 tilt fields carried by META, a `META.sectors` entry, `LROV` and
+/// `PROF.settings` (section 4.2).
+const TILT_AMOUNT_FIELDS: [&str; 2] = ["tilt_amount_pct", "bottom_tilt_amount_pct"];
+const TILT_SPEED_FIELDS: [&str; 4] = [
+    "tilt_down_speed_deg_min",
+    "tilt_up_speed_deg_min",
+    "bottom_tilt_down_speed_deg_min",
+    "bottom_tilt_up_speed_deg_min",
+];
+const TILT_FIELDS: [&str; 6] = [
+    "tilt_amount_pct",
+    "bottom_tilt_amount_pct",
+    "tilt_down_speed_deg_min",
+    "tilt_up_speed_deg_min",
+    "bottom_tilt_down_speed_deg_min",
+    "bottom_tilt_up_speed_deg_min",
+];
 
 /// The chunk types that carry content and must therefore be sealed whenever the
 /// file is (section 9.1).
@@ -228,13 +248,13 @@ impl Validator {
             check_profile(profile)?;
         }
 
-        ctx.check_lrov_payloads()?;
+        ctx.check_lrov_payloads(meta.as_ref())?;
 
         ctx.check_previews()?;
-        ctx.check_extensions()?;
+        let ltbl = ctx.read_ltbl()?;
+        ctx.check_extensions(meta.as_ref(), ltbl.as_ref())?;
         ctx.check_voxl()?;
 
-        let ltbl = ctx.read_ltbl()?;
         let zdic = ctx.read_zdic()?;
         ctx.check_layer_data(&head, &ltbl, &zdic)?;
         let hashes = ctx.check_hashes(&head)?;
@@ -370,6 +390,9 @@ impl<'a> Ctx<'a> {
         if self.dir.find(Tag::HEAD).is_none() {
             return Err(Error::new(Check::PresenceHead, "no HEAD chunk"));
         }
+        if self.dir.find_all(Tag::HEAD).count() > 1 {
+            return Err(Error::new(Check::PresenceHead, "more than one HEAD chunk"));
+        }
         match self.dir.first_entry_index() {
             Some(i) if self.dir.descriptors[i].chunk_type == Tag::HEAD => {}
             _ => {
@@ -381,6 +404,9 @@ impl<'a> Ctx<'a> {
         }
         if self.dir.find(Tag::META).is_none() {
             return Err(Error::new(Check::PresenceMeta, "no META chunk"));
+        }
+        if self.dir.find_all(Tag::META).count() > 1 {
+            return Err(Error::new(Check::PresenceMeta, "more than one META chunk"));
         }
         if self.dir.find(Tag::LTBL).is_none() {
             return Err(Error::new(Check::PresenceLtbl, "no LTBL chunk"));
@@ -397,6 +423,18 @@ impl<'a> Ctx<'a> {
         }
         if self.dir.find(Tag::LAYR).is_none() {
             return Err(Error::new(Check::PresenceLayr, "no LAYR chunk"));
+        }
+        for (tag, check, name) in [
+            (Tag::PROF, Check::PresenceProf, "PROF"),
+            (Tag::LHAS, Check::PresenceLhas, "LHAS"),
+            (Tag::VOXL, Check::PresenceVoxl, "VOXL"),
+        ] {
+            if self.dir.find_all(tag).count() > 1 {
+                return Err(Error::new(check, format!("more than one {name} chunk")));
+            }
+        }
+        if self.dir.find_all(Tag::AUTH).count() > 1 {
+            return Err(Error::new(Check::PresenceAuth, "more than one AUTH chunk"));
         }
         if self.header.encrypted() && self.dir.find(Tag::AUTH).is_none() {
             return Err(Error::new(
@@ -665,6 +703,7 @@ impl<'a> Ctx<'a> {
             Check::MetaTimeInteger,
         )?;
         check_sectors_shape(object)?;
+        check_meta_tilt_rules(object)?;
         let meta: Meta = serde_json::from_value(value).map_err(json_error)?;
         Ok(Some(meta))
     }
@@ -687,6 +726,7 @@ impl<'a> Ctx<'a> {
                 Check::ProfSettingsTimeInteger,
             )?;
         }
+        check_profile_tilt_rules(&value)?;
         Ok(Some(serde_json::from_value(value).map_err(json_error)?))
     }
 
@@ -694,7 +734,12 @@ impl<'a> Ctx<'a> {
     /// delta carries, and nothing else - a delta has no layer, range or sector
     /// field to check, because the `LTBL` entry that points at it is what places
     /// it (`lrov.orphan` checks that placement, and needs the table).
-    fn check_lrov_payloads(&self) -> Result<()> {
+    fn check_lrov_payloads(&self, meta: Option<&Meta>) -> Result<()> {
+        let tilting_vat = meta
+            .and_then(|meta| meta.printer.as_ref())
+            .and_then(|printer| printer.uses_tilting_vat)
+            .unwrap_or(false);
+        let mut any_tilt = false;
         for d in self.dir.find_all(Tag::LROV).collect::<Vec<_>>() {
             let Some(bytes) = self.payload(d)? else {
                 continue;
@@ -714,6 +759,14 @@ impl<'a> Ctx<'a> {
                 Check::LrovTimeInteger,
             )?;
             check_pwm_object(object, "LROV")?;
+            check_tilt_object(object, "LROV")?;
+            any_tilt |= has_nonzero_tilt_object(object);
+        }
+        if any_tilt && !tilting_vat {
+            return Err(Error::new(
+                Check::TiltCapabilityFlag,
+                "LROV carries non-zero tilt fields without META.printer.uses_tilting_vat = true",
+            ));
         }
         Ok(())
     }
@@ -730,13 +783,14 @@ impl<'a> Ctx<'a> {
         Ok(())
     }
 
-    /// `EXTD` frame checks.
+    /// `EXTD` frame checks, including the ORA-standard critical `TILT` marker.
     ///
     /// A sealed extension is checked only for its flag rules: the specification
-    /// leaves its compression to the extension, and no extension is implemented,
-    /// so its payload is opaque - which is how a reader treats any extension it
-    /// does not implement. The `critical` rule binds either way.
-    fn check_extensions(&self) -> Result<()> {
+    /// leaves its compression to the extension, and only `TILT` is implemented.
+    /// The `TILT` marker is required to be clear and uncompressed, so its frame
+    /// is always readable; a sealed critical extension is therefore unknown.
+    fn check_extensions(&self, meta: Option<&Meta>, ltbl: Option<&LayerTable>) -> Result<()> {
+        let mut tilt_markers = 0usize;
         for d in self.dir.find_all(Tag::EXTD).collect::<Vec<_>>() {
             if d.is_encrypted() {
                 check_opaque_extension(d.flags)?;
@@ -746,7 +800,82 @@ impl<'a> Ctx<'a> {
                 continue;
             };
             let ext = Extension::parse(&frame, d.flags)?;
+            if ext.is_tilt_marker() {
+                tilt_markers += 1;
+                if !(ext.critical
+                    && ext.ext_version == 1
+                    && ext.data.is_empty()
+                    && d.size_compressed == 0)
+                {
+                    return Err(Error::new(
+                        Check::ExtdTiltMarker,
+                        "the ORA TILT marker must be critical, version 1, uncompressed and have an empty payload",
+                    ));
+                }
+            }
             check_extension(&ext)?;
+        }
+        if tilt_markers > 1 {
+            return Err(Error::new(
+                Check::ExtdTiltMarker,
+                "more than one ORA TILT marker is present",
+            ));
+        }
+
+        // Presence is decidable only when META and its layer table are readable.
+        // Without a key an encrypted file is validated as far as its plaintext
+        // allows, the same convention the other content checks follow.
+        let (Some(meta), Some(ltbl)) = (meta, ltbl) else {
+            return Ok(());
+        };
+        let mut performs_tilt = false;
+        'layers: for layer in 0..ltbl.layer_count {
+            for entry in ltbl.layer_entries(layer) {
+                let sector = match entry.sector_id {
+                    0 => None,
+                    id => meta
+                        .sectors
+                        .as_deref()
+                        .and_then(|sectors| sectors.iter().find(|sector| sector.sector_id == id)),
+                };
+                let overrides = if entry.first_lrov == 0 {
+                    None
+                } else {
+                    let descriptor = self
+                        .dir
+                        .descriptors
+                        .get(entry.first_lrov as usize)
+                        .filter(|d| !d.is_null() && d.chunk_type == Tag::LROV);
+                    match descriptor {
+                        Some(d) => match self.payload(d)? {
+                            Some(bytes) => Some(crate::chunks::json_chunks::parse_lrov(&bytes)?),
+                            None => return Ok(()),
+                        },
+                        None => None,
+                    }
+                };
+                let resolved = crate::timing::resolve(
+                    meta,
+                    sector,
+                    overrides.as_ref(),
+                    layer,
+                    entry.sector_id,
+                )?;
+                if resolved.performs_tilt_cycle() {
+                    performs_tilt = true;
+                    break 'layers;
+                }
+            }
+        }
+        if performs_tilt != (tilt_markers == 1) {
+            return Err(Error::new(
+                Check::ExtdTiltPresence,
+                if performs_tilt {
+                    "the file performs a tilt cycle without an ORA TILT marker"
+                } else {
+                    "an ORA TILT marker is present but no layer performs a tilt cycle"
+                },
+            ));
         }
         Ok(())
     }
@@ -1327,6 +1456,144 @@ fn check_pwm_object(object: &Map<String, Value>, at: &str) -> Result<()> {
                 format!("{at}: {name} is {value}, outside the integer range 0..={PWM_MAX}"),
             ));
         }
+    }
+    Ok(())
+}
+
+/// Validate the V1.1 tilt fields of one JSON object: amounts are integers in
+/// `0..=100` and speeds are non-negative integers (section 4.2).
+fn check_tilt_object(object: &Map<String, Value>, at: &str) -> Result<()> {
+    for name in TILT_AMOUNT_FIELDS {
+        if let Some(value) = object.get(name) {
+            if !value.as_u64().is_some_and(|n| n <= 100) {
+                return Err(Error::new(
+                    Check::TiltAmountRange,
+                    format!("{at}: {name} is {value}, outside the integer range 0..=100"),
+                ));
+            }
+        }
+    }
+    for name in TILT_SPEED_FIELDS {
+        if let Some(value) = object.get(name) {
+            if !value.as_u64().is_some_and(|n| n <= u64::from(u32::MAX)) {
+                return Err(Error::new(
+                    Check::TiltSpeedInteger,
+                    format!("{at}: {name} is {value}, not a non-negative integer"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether an object carries any non-zero tilt field.
+fn has_nonzero_tilt_object(object: &Map<String, Value>) -> bool {
+    TILT_FIELDS.iter().any(|name| {
+        object
+            .get(*name)
+            .and_then(Value::as_u64)
+            .is_some_and(|value| value != 0)
+    })
+}
+
+/// Whether META or one of its sector entries carries a non-zero tilt field.
+fn meta_has_nonzero_tilt(meta: &Map<String, Value>) -> bool {
+    has_nonzero_tilt_object(meta)
+        || meta
+            .get("sectors")
+            .and_then(Value::as_array)
+            .is_some_and(|entries| {
+                entries
+                    .iter()
+                    .any(|entry| entry.as_object().is_some_and(has_nonzero_tilt_object))
+            })
+}
+
+/// Whether `printer.uses_tilting_vat` is the literal JSON `true`.
+fn printer_uses_tilting_vat_true(object: &Map<String, Value>) -> bool {
+    object
+        .get("printer")
+        .and_then(Value::as_object)
+        .and_then(|printer| printer.get("uses_tilting_vat"))
+        .and_then(Value::as_bool)
+        == Some(true)
+}
+
+/// `uses_tilting_vat`, when present in a printer object, is a JSON boolean.
+fn check_printer_tilt_bool(object: &Map<String, Value>) -> Result<()> {
+    if let Some(flag) = object
+        .get("printer")
+        .and_then(Value::as_object)
+        .and_then(|printer| printer.get("uses_tilting_vat"))
+    {
+        if flag.as_bool().is_none() {
+            return Err(Error::new(
+                Check::PrinterTiltFlag,
+                format!("printer.uses_tilting_vat is {flag}, not a JSON boolean"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// V1.1 META and `META.sectors` rules that must be checked against raw JSON,
+/// before a malformed value type can turn into a generic parse error.
+fn check_meta_tilt_rules(meta: &Map<String, Value>) -> Result<()> {
+    check_tilt_object(meta, "META")?;
+    if let Some(entries) = meta.get("sectors").and_then(Value::as_array) {
+        for (index, entry) in entries.iter().enumerate() {
+            if let Some(entry) = entry.as_object() {
+                check_tilt_object(entry, &format!("META.sectors[{index}]"))?;
+            }
+        }
+    }
+    if meta_has_nonzero_tilt(meta) && !printer_uses_tilting_vat_true(meta) {
+        return Err(Error::new(
+            Check::TiltCapabilityFlag,
+            "META carries non-zero tilt fields without META.printer.uses_tilting_vat = true",
+        ));
+    }
+    check_printer_tilt_bool(meta)?;
+    if meta
+        .get("smart_kinematics")
+        .is_some_and(|value| value.as_bool().is_none())
+    {
+        return Err(Error::new(
+            Check::MetaSmartKinematics,
+            "META.smart_kinematics is not a JSON boolean",
+        ));
+    }
+    if meta
+        .get("simultaneous_tilt_lift")
+        .is_some_and(|value| value.as_bool().is_none())
+    {
+        return Err(Error::new(
+            Check::MetaSimultaneousTiltLift,
+            "META.simultaneous_tilt_lift is not a JSON boolean",
+        ));
+    }
+    Ok(())
+}
+
+/// V1.1 `PROF` rules that must be checked against raw JSON before typed
+/// deserialization.
+fn check_profile_tilt_rules(value: &Value) -> Result<()> {
+    let Some(object) = value.as_object() else {
+        return Ok(());
+    };
+    let settings = object.get("settings").and_then(Value::as_object);
+    if let Some(settings) = settings {
+        check_tilt_object(settings, "PROF.settings")?;
+    }
+    check_printer_tilt_bool(object)?;
+    if object.contains_key("printer")
+        && settings.is_some_and(has_nonzero_tilt_object)
+        && !printer_uses_tilting_vat_true(object)
+    {
+        return Err(Error::new(
+            Check::PrinterTiltFlag,
+            "PROF.settings carries non-zero tilt values without PROF.printer.uses_tilting_vat = true",
+        ));
     }
     Ok(())
 }

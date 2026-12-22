@@ -1,6 +1,6 @@
 {
   "generator": {
-    "format_revision": "1.0",
+    "format_revision": "1.1",
     "note": "Compressed payload bytes depend on the zstd version and level. Uncompressed structures (HEAD, AUTH, LTBL, LAYR's version field, LHAS, REE streams, directory, trailer) are exact. Sealed units are exact too: every nonce, salt and key is derived from a fixed SHAKE-256 seed, so regeneration is deterministic. Those values are public test data; real encoders must draw them from a CSPRNG.",
     "zstd_layer_level": 6,
     "zstd_small_level": 3,
@@ -12,7 +12,7 @@
       "description": "LTBL's entry_count says seven while the table holds six entries, so the table does not end where the header says it does.",
       "expected_failure": "ltbl.entry_count",
       "file": "invalid/ltbl-entry-count.lumen",
-      "file_sha256": "894a11f37beb9cc82eb663cc4be7e7821b4e19a0b7ab54b34e25b7d83c83cc33",
+      "file_sha256": "a90470002da1e5ab8d45e8df2ef4490da3ee7547f086eca7c34fbb9c50ea1fbe",
       "file_size": 1095,
       "name": "ltbl-entry-count",
       "strict_only": false
@@ -22,7 +22,7 @@
       "description": "The last entry claims one further entry for its layer, so the sum of 1 + additional_sector_count over the layers' first entries runs one past the table the header declares.",
       "expected_failure": "ltbl.entry_count",
       "file": "invalid/ltbl-entry-count-overrun.lumen",
-      "file_sha256": "f9f8330ecd4171870b7bcbed1bb271b79ebca473447d65d3315bbbc0599b0ec5",
+      "file_sha256": "4d7483ff25a9a020ba7ba999b04e92a2e6e0237a53ada6305cfc205b49c6bc43",
       "file_size": 1095,
       "name": "ltbl-entry-count-overrun",
       "strict_only": false
@@ -32,7 +32,7 @@
       "description": "Layer 0 carries sectors 0, 1 and 2, and its last two entries are written in the order 0, 2, 1: the ids descend where the table requires them to ascend.",
       "expected_failure": "ltbl.sector_ids_ascending",
       "file": "invalid/ltbl-sector-ids-descending.lumen",
-      "file_sha256": "7553a171b7522564bc644b0a12fcd81c6b6c070eb5800e7561de82a188ff56d3",
+      "file_sha256": "8ce802ba73ac11b63af764e3f89a2aaaf53f55e16bf4adb3c214d2032d9b2dfe",
       "file_size": 1215,
       "name": "ltbl-sector-ids-descending",
       "strict_only": false
@@ -42,7 +42,7 @@
       "description": "Layer 0's two entries both name sector 0, so the layer carries one sector twice instead of two sectors once.",
       "expected_failure": "ltbl.sector_id_unique",
       "file": "invalid/ltbl-sector-id-duplicate.lumen",
-      "file_sha256": "7427e40f22848165c913380450fdda2aa172451da86281fc958e0fc1c44f6774",
+      "file_sha256": "6fa450a2f7dcb52cc02bc59a45d3293dab5183d7dff7029f9019f0501a772a92",
       "file_size": 1319,
       "name": "ltbl-sector-id-duplicate",
       "strict_only": false
@@ -52,7 +52,7 @@
       "description": "Layer 1's only entry names sector 3. Sector 0 is primary and implicitly present on every layer with data, so a layer's first entry is sector 0's.",
       "expected_failure": "ltbl.first_entry_is_sector_zero",
       "file": "invalid/ltbl-first-entry-not-sector-zero.lumen",
-      "file_sha256": "7b1c75b9b8d00a9aa032164c05d53e794976e621114975100c679dc3162fcc61",
+      "file_sha256": "f212ddc8b223a8a71150285a844780329141e79c011f79843a66051fa4f142d4",
       "file_size": 1319,
       "name": "ltbl-first-entry-not-sector-zero",
       "strict_only": false
@@ -62,7 +62,7 @@
       "description": "Entry 0 names directory index 2, which is the LTBL chunk itself, so the slice has no frame to be read out of.",
       "expected_failure": "ltbl.first_layr_in_range",
       "file": "invalid/ltbl-first-layr-not-layr.lumen",
-      "file_sha256": "07696eda9fac3856fe320c325b4aca620f5776d8df7ef95662a47502494b92f7",
+      "file_sha256": "6e9a1b677162bc74c61c8dba9a173d5958c5dfab1b744056bc3179ac68ee35b6",
       "file_size": 1095,
       "name": "ltbl-first-layr-not-layr",
       "strict_only": false
@@ -72,7 +72,7 @@
       "description": "Entry 1 claims 0x00FFFFFF bytes even though it is the last slice of the frame it names, so its end lies past the frame's decompressed output.",
       "expected_failure": "ltbl.offset_within_chunk",
       "file": "invalid/ltbl-offset-past-frame.lumen",
-      "file_sha256": "09af02b1c76917fc01ca5868b552a09d54f8e1ad428e774a299dc2ea6453d7d6",
+      "file_sha256": "ba1521e66ba6660951ae8a7f820e11d39748304480f2f254b75f1086f396e375",
       "file_size": 1095,
       "name": "ltbl-offset-past-frame",
       "strict_only": false
@@ -82,7 +82,7 @@
       "description": "Entries 2 and 3 are two slices of one frame and both now start at offset 0, so layers 2 and 3 would be read out of the same bytes.",
       "expected_failure": "ltbl.slices_disjoint",
       "file": "invalid/ltbl-slices-overlap.lumen",
-      "file_sha256": "015ffd50f1b87bbefb6eccb6d72f427269721bb2d7be626948511f78efb92680",
+      "file_sha256": "46df1785084d8a6b3c208f31a34d679b2f43d2ea3c03fc1474dc6c9f4f0a4501",
       "file_size": 1095,
       "name": "ltbl-slices-overlap",
       "strict_only": false
@@ -92,7 +92,7 @@
       "description": "Layer 2's entry names no LROV chunk although the file carries one for that point: first_lrov is 0 exactly when a (layer, sector) has no overrides. Because an LROV payload carries no identity, that chunk is now unreachable - this file violates lrov.orphan as well, and the check order decides which is reported.",
       "expected_failure": "ltbl.first_lrov_null",
       "file": "invalid/ltbl-first-lrov-zero.lumen",
-      "file_sha256": "e3784228960b6bf634d55c98f81cc3033d47221d1743f87097c32cbd44d981db",
+      "file_sha256": "243b17af153d394f00fbb44842fc844462f24db316471bd9e0c322927bbc864a",
       "file_size": 1619,
       "name": "ltbl-first-lrov-zero",
       "strict_only": false
@@ -102,7 +102,7 @@
       "description": "Entry 0 names directory index 2, which is the LTBL chunk, as the override set of its point, so the entry points at a chunk that carries no overrides.",
       "expected_failure": "ltbl.first_lrov_in_range",
       "file": "invalid/ltbl-first-lrov-not-lrov.lumen",
-      "file_sha256": "fac10c5d55a2bbfbb5c6811469330c1c6caa90c6cec00ca599a01cac4ea750be",
+      "file_sha256": "d80c107a4c34568ddc8d43300055d62c76215ca74013e006b93459359db13120",
       "file_size": 1095,
       "name": "ltbl-first-lrov-not-lrov",
       "strict_only": false
@@ -112,7 +112,7 @@
       "description": "The file carries an LROV chunk that no entry names. An LROV payload carries no layer and no sector - the entry that names the chunk is what places it - so these overrides can never be applied to anything, and a reader that silently ignores them prints the wrong timings.",
       "expected_failure": "lrov.orphan",
       "file": "invalid/lrov-orphan-chunk.lumen",
-      "file_sha256": "30669aa4211d668f6b0eda1cfdf137f85622f28d92de33aa884968bd46df2b03",
+      "file_sha256": "8388f87ee0d66540d6c2c2560f3c141b7fc76a75f1e35fa7c7123c16326b0d7d",
       "file_size": 1355,
       "name": "lrov-orphan-chunk",
       "strict_only": false
@@ -122,7 +122,7 @@
       "description": "An LROV payload is truncated JSON, so the override set cannot be read at all.",
       "expected_failure": "lrov.json",
       "file": "invalid/lrov-not-json.lumen",
-      "file_sha256": "7301a60cd0841f02cf7fe1ff22ffcc05315778d51c89d6f83468a60d385b842f",
+      "file_sha256": "2e586bfe7cf14a02472e74aee2208bfa6961f867623a67582f14e8fa736cbd7f",
       "file_size": 1267,
       "name": "lrov-not-json",
       "strict_only": false
@@ -132,7 +132,7 @@
       "description": "An LROV payload carries wait_time_before_cure_ms = 500.5. A wait time is a whole number of milliseconds, so a fractional value is not a duration this format can express.",
       "expected_failure": "lrov.time_integer",
       "file": "invalid/lrov-wait-fractional.lumen",
-      "file_sha256": "5e0aa64bb87af8c89a145cc6f6f76ad89fdc296e438b46a45f3c43d25711a056",
+      "file_sha256": "782e7c5eada83b90fda02f8649cdb5f331354ad2dbb9caca64b97db5c888daf1",
       "file_size": 1307,
       "name": "lrov-wait-fractional",
       "strict_only": false
@@ -142,7 +142,7 @@
       "description": "Layer 0 stores all-black as tag 0x00 with run_count 0 instead of the empty-layer form.",
       "expected_failure": "ree.no_run_count_zero",
       "file": "invalid/run-count-zero-all-black.lumen",
-      "file_sha256": "d444b7c32b04cd3f15b660c516785d0edb69f692369b09def651471c78b18a4d",
+      "file_sha256": "3a591d2dae65a694d9efe7174bfa50c51e5424abd58fd1f686b3e159332af02c",
       "file_size": 805,
       "name": "run-count-zero-all-black",
       "strict_only": true
@@ -152,7 +152,7 @@
       "description": "Layer 0 is one run of 0xFF stored as tag 0x02 with an empty overlay, where section 5.7 requires tag 0x00 for a slice whose pixels are all 0x00/0xFF: the split form has no anti-aliasing to carry and is strictly larger.",
       "expected_failure": "ree.split_all_binary",
       "file": "invalid/split-all-binary.lumen",
-      "file_sha256": "185f534a3a09cbaad980bf71393514c534547cad7ae527b4c97d87d37637cee4",
+      "file_sha256": "6ea2bd4868f29ac135fe56f95b07043b5dd4b401024f21e1ad669ae8fde74c20",
       "file_size": 840,
       "name": "split-all-binary",
       "strict_only": true
@@ -162,7 +162,7 @@
       "description": "Layer 0's first anti-aliased pixel is the pixel its core run opens on, and the stream writes it as an escape. An escape has to be strictly inside its run: the pixel a run opens on is what the run's own first attachment bit describes, and a bit costs nothing where a position costs a varint.",
       "expected_failure": "ree.attach_positions",
       "file": "invalid/attach-escape-at-run-start.lumen",
-      "file_sha256": "507f08b1aee1df0cf2159dcc563fd7fde38985dcda79b48a39e5dab07651892c",
+      "file_sha256": "4cb57309f6e8cd0bd35c40802849ee59de7854b6116b2b653ede72bf80c97e73",
       "file_size": 772,
       "name": "attach-escape-at-run-start",
       "strict_only": false
@@ -172,7 +172,7 @@
       "description": "Two of layer 0's escapes carry the same position, so the escape positions do not strictly increase and the pixel between them is placed twice. The delta that follows the repeat is 0, which is how a stream reaches a position it has already been to.",
       "expected_failure": "ree.attach_positions",
       "file": "invalid/attach-escapes-not-increasing.lumen",
-      "file_sha256": "1bd0115fed88de3d57887c3912cbe1e3c6f1444ca97365f054186893691e0ab1",
+      "file_sha256": "b39e4068ecdca4d80c508cdff21b0b773bdf22955b5c13a91f35d3091c42605e",
       "file_size": 773,
       "name": "attach-escapes-not-increasing",
       "strict_only": false
@@ -182,7 +182,7 @@
       "description": "Layer 0's aa_pixel_count is one less than the number of pixels its attachment bits and escapes place, so the overlay it counts is not the overlay it describes and the last pixel of the walk has no value in the stream at all.",
       "expected_failure": "ree.attach_count",
       "file": "invalid/attach-pixel-count-short.lumen",
-      "file_sha256": "f61a59050bef25d8b98603645dfee61565ce4bdff5d6f0a7c7e19ff8bfa5dc4c",
+      "file_sha256": "5869da26e60623bf25231c733a7e79dec5f6e591dc9fb464911311fecfae5fd5",
       "file_size": 773,
       "name": "attach-pixel-count-short",
       "strict_only": false
@@ -192,7 +192,7 @@
       "description": "The first entry of layer 0's aa_values is 0x100. An overlay value is a byte: only the first entry is stored as a value at all, and every later one is a difference, which the planes may spread over several bytes - but not the value itself.",
       "expected_failure": "ree.attach_count",
       "file": "invalid/attach-value-not-byte.lumen",
-      "file_sha256": "cb3cca14b8849ca1d6723a130903c2c021fccd7178c5a814156ce4954b1b5263",
+      "file_sha256": "9b65b4b9f13fbfb2795abd7493f1484dcb26aac9da81337b6cdf1b23da89fb3b",
       "file_size": 774,
       "name": "attach-value-not-byte",
       "strict_only": false
@@ -202,7 +202,7 @@
       "description": "A core run of layer 0 is one anti-aliased pixel long and sets both of its attachment bits, so both of them describe that single pixel. A run of one pixel leaves its second bit clear: the pixel is both ends of the run, and one pixel is described once.",
       "expected_failure": "ree.attach_bits",
       "file": "invalid/attach-single-pixel-two-bits.lumen",
-      "file_sha256": "42b41c6ec892a390f8356d23846168e5c551f0fa75016a71099567f7af351948",
+      "file_sha256": "52cc745e2047ad371e08ec5e54782e217d94132b89f05099533cf97c40b9da97",
       "file_size": 768,
       "name": "attach-single-pixel-two-bits",
       "strict_only": true
@@ -212,7 +212,7 @@
       "description": "An overlay value of layer 0 is 0x00, which is a value the core already carries and not an anti-aliased value at all: a pixel the core describes need not be written over it, so an overlay of 0x00 costs a position and a value to say nothing.",
       "expected_failure": "ree.attach_threshold",
       "file": "invalid/attach-value-binary.lumen",
-      "file_sha256": "97c54b537616aec4b62c89002ed29f1cad51c9597dba40de95d3779a0192c4f9",
+      "file_sha256": "3ee002f8136e87c650482cf291ade76291a85f5117c86c4e0197f5263c642036",
       "file_size": 770,
       "name": "attach-value-binary",
       "strict_only": true
@@ -222,7 +222,7 @@
       "description": "An overlay value of layer 0 is 0x40 where the core run it sits in is 0xFF, so it thresholds to the other value than the run it is placed in. The core is the threshold of the layer, and an overlay value that disagrees with the run it overwrites makes the core something else.",
       "expected_failure": "ree.attach_threshold",
       "file": "invalid/attach-value-other-side.lumen",
-      "file_sha256": "6fb20f9e010ccde88881414bbe3d1eab57d879bbc790a1b0a728547bfc1750f5",
+      "file_sha256": "d5641c24c76dbbf719ca2c91be600de5e9fd9eafced50b5cfee03ce38f659ae9",
       "file_size": 777,
       "name": "attach-value-other-side",
       "strict_only": true
@@ -232,7 +232,7 @@
       "description": "A LAYR container declares version 2, which no reader implements; the frame behind it is well formed, so only the version refuses the file.",
       "expected_failure": "layr.version",
       "file": "invalid/layr-container-version.lumen",
-      "file_sha256": "5220435c4faefaf4c3bb4207b1e662df9c505d25ae8f45404ea79265e24ddbc1",
+      "file_sha256": "eecd9fda5e50962c46f858d7cc802437f4d1efae5d6bd3d2c995cf2438afdd56",
       "file_size": 1095,
       "name": "layr-container-version",
       "strict_only": false
@@ -242,7 +242,7 @@
       "description": "The LAYR frames are compressed without their content size. A writer MUST declare it (spec 4.9), because the descriptor's size_uncompressed is the container's length and the reader has nothing else to size the frame's output from.",
       "expected_failure": "layr.content_size_present",
       "file": "invalid/layr-content-size-absent.lumen",
-      "file_sha256": "c56a0b5d8114d6430e75854e21f0add508df28612d9813ec1c046a3fe8e44692",
+      "file_sha256": "e69b54d87a045911ca67b4cbdd7c7dd2954d22ba5a3109979295ccb3ef250509",
       "file_size": 836,
       "name": "layr-content-size-absent",
       "strict_only": false
@@ -252,7 +252,7 @@
       "description": "The first LAYR frame's header declares one byte more than the frame decompresses to, so its output cannot be allocated or checked against the declaration.",
       "expected_failure": "layr.frame_decompressed_size",
       "file": "invalid/layr-frame-size-lie.lumen",
-      "file_sha256": "98d2a22436ce2b9312a2440cd32dacafb5238867f8e6dbcbe863d80cc2bd5f51",
+      "file_sha256": "561ed49915aaadedcbb12b13a354a3703a38aa23a2e32be031602267df92cd94",
       "file_size": 1095,
       "name": "layr-frame-size-lie",
       "strict_only": false
@@ -262,7 +262,7 @@
       "description": "The first block header of the first LAYR frame is rewritten to the reserved block type 3, so the frame cannot be decompressed.",
       "expected_failure": "layr.frame_decompressed_size",
       "file": "invalid/layr-frame-corrupt.lumen",
-      "file_sha256": "224767fffefc2778e41e771cef8b92a1fabdbdb43b17ac18d45d4be61c96787b",
+      "file_sha256": "c99ee0c5087d1f85b86726aa995d2543dfee1e71af18e08172f52378e9cfa0bc",
       "file_size": 1095,
       "name": "layr-frame-corrupt",
       "strict_only": false
@@ -272,7 +272,7 @@
       "description": "ZDIC.dict_id is rewritten while the frames keep the id of the dictionary they were compressed with, so every LAYR frame disagrees with the file's dictionary.",
       "expected_failure": "layr.dict_id_match",
       "file": "invalid/layr-dict-id-mismatch.lumen",
-      "file_sha256": "04766278166260045fc62d0fda91c79146e4170b6c2aea71af4780e5b2bcbd01",
+      "file_sha256": "7b3792abe4b10b69a6b4f9f37a4d275dcaaaae76a3e4f4e8132ba7bebbe957a6",
       "file_size": 14511,
       "name": "layr-dict-id-mismatch",
       "strict_only": false
@@ -282,7 +282,7 @@
       "description": "The frames are compressed with a trained dictionary but the file carries no ZDIC chunk, so their dictionary ids name a dictionary no reader can find.",
       "expected_failure": "layr.dict_id_absent",
       "file": "invalid/layr-dict-id-without-zdic.lumen",
-      "file_sha256": "74b02a7975b9e24484e5f8616eb00f5a7a11ea92f974d64c24a1eca77d8f0dd9",
+      "file_sha256": "53a2d269c083d3960cfca4b5dffa8dd420d33a858a0f0151cc1c7732905a5bd7",
       "file_size": 2894,
       "name": "layr-dict-id-without-zdic",
       "strict_only": false
@@ -294,7 +294,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "e848045be768cbef8568032fba9b3e97"
+          "salt": "cfec115061b94c15c3b06ea8e4798a4f"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -307,7 +307,7 @@
       "description": "Every sealed LAYR frame is bound to unit index 0 instead of the directory index of the chunk that carries it. Each frame is intact, but a reader that authenticates it under the chunk's own index must refuse the file - which is what stops a ciphertext from being swapped between two LAYR chunks, since with one unit per chunk an all-zero index would authenticate in either place.",
       "expected_failure": "crypt.unit_index_binding",
       "file": "invalid/crypt-unit-index-binding.lumen",
-      "file_sha256": "8e7286cac54e7cb4cb4cecfcf3b5d0bb8be4f6fe4632b7cc5a505a5fe106eaf8",
+      "file_sha256": "1d1933d915ba512ec036326a64a2c7402481c9187d983bfd0dffd0446353bb26",
       "file_size": 1032,
       "name": "crypt-unit-index-binding",
       "strict_only": false
@@ -317,7 +317,7 @@
       "description": "Layer 1's entry claims one further entry, so the walk takes layer 1 and layer 2 for one layer and reaches layer 2 of a four-layer file; the entries no longer cover every layer the header declares. The merged layer also holds sector 0 twice, which is what the entries it swallowed carry.",
       "expected_failure": "ltbl.layer_index_range",
       "file": "invalid/ltbl-layer-index-range.lumen",
-      "file_sha256": "ea38c5f0bc5d75645afdb0c173102caec56c23112ecdd13eb7fa98fede4ab0c3",
+      "file_sha256": "94d33f2cc2575979d245cf77e61b643c33c3685d06925b5cf3f02a3f407068e8",
       "file_size": 1319,
       "name": "ltbl-layer-index-range",
       "strict_only": false
@@ -327,7 +327,7 @@
       "description": "The file's only LAYR frame declares a decompressed size of 2147483647 bytes, some four thousand times what the slices pointing into it could hold, so a reader that sizes its buffer from the declaration allocates two gigabytes for a layer group of a 64 by 48 display.",
       "expected_failure": "frame.allocation_bound",
       "file": "invalid/layr-allocation-bound.lumen",
-      "file_sha256": "e1ed9d6d08028867619d621f3e10f6f6a38cf895bbd1bbf1babe9f7ee8fba462",
+      "file_sha256": "176b3ffe55831e937a01009115e0485eaacec29f6481f2fe2bf1b6ce1e976846",
       "file_size": 2496,
       "name": "layr-allocation-bound",
       "strict_only": false
@@ -337,7 +337,7 @@
       "description": "The file carries a ZDIC chunk while every LAYR frame declares no dictionary (dictionary id 0), so the dictionary is present but nothing in the file refers to it.",
       "expected_failure": "presence.zdic",
       "file": "invalid/presence-zdic-unused.lumen",
-      "file_sha256": "da201eb02741eed040630aa9df2748fb9b7d1b819e0079c7688c310e6184b40f",
+      "file_sha256": "8a3f74e2d3ffca1d1affd53da8a126fdc1ce51e3ec771d1d66116dbc2e04e889",
       "file_size": 4859,
       "name": "presence-zdic-unused",
       "strict_only": false
@@ -347,7 +347,7 @@
       "description": "META.sectors has two entries with sector_id 1, so the sector's timing is defined twice over.",
       "expected_failure": "meta.sectors_shape",
       "file": "invalid/meta-sectors-shape.lumen",
-      "file_sha256": "33e4b19f8118880c6bfe97afb1e30dbf1f88ec3e17659fcb4b37b57986fa28c8",
+      "file_sha256": "79a38886e10c9dc2cfce52feed043b258cdc61ad0c44c320004dd91937f44da4",
       "file_size": 1265,
       "name": "meta-sectors-shape",
       "strict_only": false
@@ -357,7 +357,7 @@
       "description": "META.sectors[0].material_index is 3 while META.materials holds one entry, so the sector names a material that is not there.",
       "expected_failure": "meta.sector_material_index",
       "file": "invalid/meta-sector-material-index.lumen",
-      "file_sha256": "0c891587184e6ed804d60f7cb5cfbc10b34d062d0bf92669a7b32d604a3a5c1f",
+      "file_sha256": "7af6e4af3e32714ace9316f34c882db1a286ace99134edb9dfebb4be65f78915",
       "file_size": 1249,
       "name": "meta-sector-material-index",
       "strict_only": false
@@ -367,7 +367,7 @@
       "description": "META.light_pwm is 3000: the field is a duty over 0..=255, so this is a slicer that has written a percentage or a wider scale into it. A reader that clamps prints at a different power from one that uses the value as given, which is why the range is checked (spec 4.2).",
       "expected_failure": "pwm.range",
       "file": "invalid/meta-pwm-range.lumen",
-      "file_sha256": "28b8eee356889518a85268e98b28471980afe275a0c1663d0e9274c9b85c7e92",
+      "file_sha256": "67584a7a17377b04c95de3f7df86aa1ec7857f0464b8e7723f96769589cad4b4",
       "file_size": 1159,
       "name": "meta-pwm-range",
       "strict_only": false
@@ -377,7 +377,7 @@
       "description": "The file carries two LTBL chunks, identical in their bytes. Two layer tables can disagree about which chunk holds a layer's data and where its slice starts, and nothing in the file resolves the disagreement, so a file carries exactly one (spec 11.1).",
       "expected_failure": "presence.ltbl",
       "file": "invalid/ltbl-two-chunks.lumen",
-      "file_sha256": "863eea9efe022bf133bd5eaf0fbef64e699c729690412ed6983515a249160682",
+      "file_sha256": "9ac7e6f90e8c188a9106eb7777dd2103ccc9fad96f2bec91df4df6da23cb4abb",
       "file_size": 1311,
       "name": "ltbl-two-chunks",
       "strict_only": false
@@ -387,7 +387,7 @@
       "description": "One byte of merkle_root is flipped, so recomputation from layer_hashes disagrees.",
       "expected_failure": "lhas.root_recompute",
       "file": "invalid/merkle-root-mismatch.lumen",
-      "file_sha256": "bf6406c1f759083cd12ca9beaac34c13e66b6f3042476f1c3f7a5c6a0eeaf619",
+      "file_sha256": "586a6738993aea749c7362ba82075778bcc4602be84eeb1cc79de2347d022d22",
       "file_size": 1095,
       "name": "merkle-root-mismatch",
       "strict_only": false
@@ -397,7 +397,7 @@
       "description": "Layer 0's stored leaf hash is altered and merkle_root recomputed to match, so only hashing the actual bytes catches it.",
       "expected_failure": "lhas.leaf_match",
       "file": "invalid/layer-hash-mismatch.lumen",
-      "file_sha256": "c7265c404957f735dcbe89ad5a0eb1565f55398e21f96971a3c14ff6159e8732",
+      "file_sha256": "f4bc459e6f5c17a758fefbc7ee682d5a6bb3a97ddd8cc5be0389d828089f8a74",
       "file_size": 1095,
       "name": "layer-hash-mismatch",
       "strict_only": true
@@ -407,7 +407,7 @@
       "description": "The file's layers carry two sectors but the header does not set MULTI_SECTOR, so a reader that trusts the flag prints one sector per layer and never notices the rest.",
       "expected_failure": "head.multi_sector_flag",
       "file": "invalid/multi-sector-flag-clear.lumen",
-      "file_sha256": "b0bdf6b11eb12fcc7aa5ed775af016ccca8096fae713c44ce3ed5e06b15026af",
+      "file_sha256": "766d20a31846f171c46c02afb5a2ef02db97a5e2ae9399242a628a5719ac2b47",
       "file_size": 1319,
       "name": "multi-sector-flag-clear",
       "strict_only": false
@@ -417,7 +417,7 @@
       "description": "No layer of the file carries more than one sector, but the header sets MULTI_SECTOR, so the flag promises a structure the file does not have.",
       "expected_failure": "head.multi_sector_flag",
       "file": "invalid/multi-sector-flag-set.lumen",
-      "file_sha256": "ea900cf0eb7c9793d17686037259a7e3127934bf0132c3bdaa019bade877e85e",
+      "file_sha256": "c11d3db5ec5bd3f6c83e7bfbce8faba00e5bca0b43f7c5987f89c7c7c35730a3",
       "file_size": 1095,
       "name": "multi-sector-flag-set",
       "strict_only": false
@@ -427,7 +427,7 @@
       "description": "HEAD carries eight bytes past the fields this revision defines, which is the layout the chunk had while it still carried physical_width_px and physical_height_px. Section 11.2 makes the frame exact, so a reader must refuse it: parsing the prefix reports the build height as the layer count, and the layer count as the build width.",
       "expected_failure": "head.frame",
       "file": "invalid/head-frame-extra-bytes.lumen",
-      "file_sha256": "839889a24acafa0e5678c23fe9eff1350c01c93178e58d834e6d0be63f3fdfe3",
+      "file_sha256": "f7b127759433bc6c488f5bb74d5c8d5afce47199fbba0335de06f8ce153bc1ac",
       "file_size": 844,
       "name": "head-frame-extra-bytes",
       "strict_only": false
@@ -437,7 +437,7 @@
       "description": "The trailer CRC-32C does not match the file bytes.",
       "expected_failure": "trailer.crc32c",
       "file": "invalid/trailer-crc-mismatch.lumen",
-      "file_sha256": "be4af396dc16ecf18289235cba374112c78b7a8d6a07c1df3065c676d0f3ad2c",
+      "file_sha256": "fbdab7010681b4c43f0c69f5b0f1f6928cf2553df648c02d84dc73b69ad27c8b",
       "file_size": 1095,
       "name": "trailer-crc-mismatch",
       "strict_only": false
@@ -447,7 +447,7 @@
       "description": "META carries normal_exposure_ms = 2500.5. Durations are exact whole milliseconds, so a fractional value is not a duration this format can express.",
       "expected_failure": "meta.time_integer",
       "file": "invalid/meta-exposure-fractional.lumen",
-      "file_sha256": "b0490cb5776e216a30e4f45d0f098837f5ce266c9ba3404ee0fa370169cf5bb3",
+      "file_sha256": "a381109a75a35f3a9d843d47b0e619023f61ad38c6380c44063198ba7edc494a",
       "file_size": 836,
       "name": "meta-exposure-fractional",
       "strict_only": false
@@ -457,7 +457,7 @@
       "description": "The file header sets ENCRYPTED but there is no AUTH chunk, so no session key can ever be derived.",
       "expected_failure": "presence.auth",
       "file": "invalid/encrypted-flag-without-auth.lumen",
-      "file_sha256": "1598030b5d5302c0ca85352fe96e06d9e9ea09a12e575f9a757fb813c4913f80",
+      "file_sha256": "77288a99b86f20f716e16b30d4b297e09dd8d8d8ee6da6da881afb1ac774f2a4",
       "file_size": 1095,
       "name": "encrypted-flag-without-auth",
       "strict_only": false
@@ -469,7 +469,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "a701715f1ac1aa6bc62260958b6ebb27"
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -482,7 +482,7 @@
       "description": "AUTH.cipher_id is XXXX, which names no algorithm.",
       "expected_failure": "auth.cipher_known",
       "file": "invalid/auth-cipher-unknown.lumen",
-      "file_sha256": "5735ed115e69eb51c1cb05b0b2a0fe65a9d146ee057f6ae8658ec59dd7c3fd03",
+      "file_sha256": "5bf8faf4518029a79a99d3593ff90de4cdd38d8447a0a334ffb794b8d8e9e7af",
       "file_size": 8067,
       "name": "auth-cipher-unknown",
       "strict_only": false
@@ -494,7 +494,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "a701715f1ac1aa6bc62260958b6ebb27"
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -505,7 +505,7 @@
       "description": "AUTH.mode is 0: neither a password nor a machine binding is declared, so the session key is unreachable.",
       "expected_failure": "crypt.mode_empty",
       "file": "invalid/crypt-mode-empty.lumen",
-      "file_sha256": "7f7ce2f12a8dcda8b1acf8ca4bfa1471b4fcc6ca9970ec3f69963ad467c50951",
+      "file_sha256": "922a8980ba4151cf3cae89cd57b05cdf6a2c301991051dc90cd76d487d621b96",
       "file_size": 8067,
       "name": "crypt-mode-empty",
       "strict_only": false
@@ -517,7 +517,7 @@
           "iterations": 99,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "526c86b3c5511ca23a154c9a7ec85434"
+          "salt": "31cc30dbfe21ce78ac2cf2ffa637b3e6"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -530,7 +530,7 @@
       "description": "The password section declares Argon2id iterations = 99, above the recommended ceiling of 10; it is otherwise coherent, so only the cost rule refuses it.",
       "expected_failure": "crypt.argon2_budget",
       "file": "invalid/crypt-argon2-budget.lumen",
-      "file_sha256": "130e3a55cc4273139da2eb123b879a34c4a36b15f7dfefdb809f50fcb5295c92",
+      "file_sha256": "e065d3b3a5aed2ee97189d78b0398392e045892f75c9700efa526ca6dfe638c8",
       "file_size": 1032,
       "name": "crypt-argon2-budget",
       "strict_only": false
@@ -542,7 +542,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "708e7351fec5a4a87b317abd985a2902"
+          "salt": "82d86044d0898dd2aa16e8eeab50b253"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -555,7 +555,7 @@
       "description": "AUTH declares a 64-byte password section, one byte short of the fixed section size.",
       "expected_failure": "crypt.password_section_len",
       "file": "invalid/crypt-password-len-short.lumen",
-      "file_sha256": "93182abda9119d4e10a8324250f94c26f5fecc29edfaff370e22ad08406cbeb9",
+      "file_sha256": "702dca2ef6bdefdac020f46bccd92c47c04ce1735b491eba9d03785ccb4d53ae",
       "file_size": 1032,
       "name": "crypt-password-len-short",
       "strict_only": false
@@ -573,7 +573,7 @@
       "description": "AUTH.mode sets machine-binding but the machine section is empty: no recipient can ever unwrap the session key.",
       "expected_failure": "crypt.machine_section_len",
       "file": "invalid/crypt-machine-len-empty.lumen",
-      "file_sha256": "5f24d625c22eb1b65756b555c8d28e4adc5fa7a2405d026c6658cd4624b48beb",
+      "file_sha256": "ab3abcf207e22197b9b6a63e2577326da4ede6bd87cda7fabc326b318fec686f",
       "file_size": 968,
       "name": "crypt-machine-len-empty",
       "strict_only": false
@@ -585,7 +585,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "a701715f1ac1aa6bc62260958b6ebb27"
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -598,7 +598,7 @@
       "description": "ZDIC's descriptor does not set the encrypted flag although the file is encrypted; its bytes are sealed regardless, so the flag is the only disagreement.",
       "expected_failure": "crypt.chunk_flags",
       "file": "invalid/crypt-plaintext-content.lumen",
-      "file_sha256": "831c9c56e8cf4880960614819a17878184872bf3460da4d76eb242b55f127024",
+      "file_sha256": "9e259e237a6b30501b698f2bbbd9a3fe5b6f40c9f001274bad0315106ba6302e",
       "file_size": 8067,
       "name": "crypt-plaintext-content",
       "strict_only": false
@@ -610,7 +610,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "a701715f1ac1aa6bc62260958b6ebb27"
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -623,7 +623,7 @@
       "description": "One ciphertext byte of the first sealed LAYR frame is flipped, so its AEAD tag must fail; a reader must not decompress or parse a frame it cannot authenticate.",
       "expected_failure": "crypt.tag_verify",
       "file": "invalid/crypt-tag-corrupt.lumen",
-      "file_sha256": "6aee5f7326a31f1e974c1eb08d36cd7d782c8e57aab41acc7d4d16f9dde10713",
+      "file_sha256": "95d8e67a805408a7612aac3315b58c0eaacb5f1b28110e3fa737c8ba2d7bc9fe",
       "file_size": 8067,
       "name": "crypt-tag-corrupt",
       "strict_only": false
@@ -633,7 +633,7 @@
       "description": "PROF.profile_type is \"resin\", which is not one of the three defined types.",
       "expected_failure": "prof.profile_type",
       "file": "invalid/prof-type-unknown.lumen",
-      "file_sha256": "1364dbb63fd769712ea275091a6202a2db48ea4213382c3512f6b0a9be595aa9",
+      "file_sha256": "414bc88520e1af2396926125cf644923750df68916255f9aeec3f1a69b8eb1b8",
       "file_size": 1484,
       "name": "prof-type-unknown",
       "strict_only": false
@@ -643,7 +643,7 @@
       "description": "PROF.profile_name is an empty string.",
       "expected_failure": "prof.profile_identity",
       "file": "invalid/prof-identity-empty.lumen",
-      "file_sha256": "60fc93c4868caa68dce8f4cb67735f549e8876a442d30e28edf710ce26a50f65",
+      "file_sha256": "2e8416018481bdee1ce1a1c86d9cc8a0c59a094c9aee594785ea89d05b7e38f1",
       "file_size": 1476,
       "name": "prof-identity-empty",
       "strict_only": false
@@ -653,7 +653,7 @@
       "description": "PROF settings carry a zero normal exposure.",
       "expected_failure": "prof.settings_exposure",
       "file": "invalid/prof-settings-exposure.lumen",
-      "file_sha256": "33da43c673051dea1f4517d4ecc29234adbbac82d00173761c9925b5a8ee6df7",
+      "file_sha256": "8c1e9457e35ca111601302ed4410b2d0ea97ce4ebe03f233a153542541def43e",
       "file_size": 1484,
       "name": "prof-settings-exposure",
       "strict_only": false
@@ -663,7 +663,7 @@
       "description": "PROF settings carry a zero layer height.",
       "expected_failure": "prof.settings_layer_height",
       "file": "invalid/prof-settings-layer-height.lumen",
-      "file_sha256": "fd0181d25720a6f06d7c0684240fb778945afb9077a101bfb5bcf476bd237db1",
+      "file_sha256": "235da064f98c1033e23dac279bdc9b8a7ab3fc3c7831dc9acf64f20e4d7c6411",
       "file_size": 1484,
       "name": "prof-settings-layer-height",
       "strict_only": false
@@ -673,7 +673,7 @@
       "description": "PROF cure curve has dp_um = 0.0, which no resin can have.",
       "expected_failure": "prof.cure_curve",
       "file": "invalid/prof-cure-curve.lumen",
-      "file_sha256": "c992e76a17e72076c46dad6d006f7335f1e29b37f5ccff0b37294d33953345c9",
+      "file_sha256": "fbf69b2f7858d2fd3430e549fa60806310a32d389d4572e17c6ebb422caf8572",
       "file_size": 1484,
       "name": "prof-cure-curve",
       "strict_only": false
@@ -683,7 +683,7 @@
       "description": "PROF.profile_uuid is not a UUID.",
       "expected_failure": "prof.profile_uuid",
       "file": "invalid/prof-uuid-malformed.lumen",
-      "file_sha256": "e85ddca6f748ac82f924a7b2e318deceaf204fbd0de4144419bfacb86f6f9c69",
+      "file_sha256": "b31de5b8b8da662b34432fa38c123c3f9e341b25009025ac27c54708d26a9af7",
       "file_size": 1468,
       "name": "prof-uuid-malformed",
       "strict_only": false
@@ -693,7 +693,7 @@
       "description": "PROF.materials is an empty array, which the META.materials shape rules forbid.",
       "expected_failure": "prof.materials_shape",
       "file": "invalid/prof-materials-shape.lumen",
-      "file_sha256": "e228e2ebfa3f203b6db063842b38721835385af5d5a2784519e48171dfae028f",
+      "file_sha256": "47ca3bdac42493c251daa75d1cdb600f3e1e1828731162307f4af7affe0696f0",
       "file_size": 1364,
       "name": "prof-materials-shape",
       "strict_only": false
@@ -703,7 +703,7 @@
       "description": "A PREV chunk sets reserved flag bit 5 alongside role 1; only bits 0-3 carry the role.",
       "expected_failure": "prev.flags",
       "file": "invalid/prev-flags.lumen",
-      "file_sha256": "6a47f5b9be98a89cb2c3bd8911801973cfa3de3045cd8d31fec2a9bddb612a69",
+      "file_sha256": "9231b153d89b025329ab1d9d3451117bd0f8eacdc61688c24c4de31b8609bb4f",
       "file_size": 957,
       "name": "prev-flags",
       "strict_only": false
@@ -713,7 +713,7 @@
       "description": "A PREV payload does not begin with the PNG signature. A loose reader ignores previews and must still accept the file; a strict validator rejects it.",
       "expected_failure": "prev.png_signature",
       "file": "invalid/prev-not-png.lumen",
-      "file_sha256": "eb67aee8834b7979f864f4a38f2fc3f88191f754ca8243fb367f352c6648a247",
+      "file_sha256": "fe7e30c8ae8d9021e1888b924dcc1b05da901c06a9af5b23404c13014a477edd",
       "file_size": 957,
       "name": "prev-not-png",
       "strict_only": true
@@ -723,7 +723,7 @@
       "description": "The embedded scene is a JSON array rather than a VOXL document: the payload begins with neither the V2 magic nor the V1 document marker. A loose reader never looks inside the chunk and must still accept the file; a strict validator rejects it.",
       "expected_failure": "voxl.signature",
       "file": "invalid/voxl-not-voxl.lumen",
-      "file_sha256": "e50dc0db537ce79ee865321e68858c7d3abfdd1da3c7cb4b0988d5c97b85cac1",
+      "file_sha256": "bd96e5b96eb7307a069552c59d59de46c2869b3bdf2fe60c262549fe79328e78",
       "file_size": 917,
       "name": "voxl-not-voxl",
       "strict_only": true
@@ -733,7 +733,7 @@
       "description": "An extension sets the critical bit, so a reader that does not implement it must refuse the file rather than print an approximation.",
       "expected_failure": "extd.critical",
       "file": "invalid/extd-critical.lumen",
-      "file_sha256": "22b3b5060a54aef99d7e37ad011c1ac145d9f6f79d1ed3809e024493b6b459dc",
+      "file_sha256": "8de972dae6224ce55163674948bb6379b4dcd32624d6cea91cc8f903a7d7cf93",
       "file_size": 893,
       "name": "extd-critical",
       "strict_only": false
@@ -743,7 +743,7 @@
       "description": "An EXTD payload is four bytes, too short to carry ext_version and ext_type.",
       "expected_failure": "extd.frame",
       "file": "invalid/extd-truncated.lumen",
-      "file_sha256": "c00d869f62aac5491b91309d6d177df24e15dd48e44e8cdfa03786806de76980",
+      "file_sha256": "acd0c1cd1025ce7a589dd6826595c21069c8501b27cfbd952da0062c8a874aca",
       "file_size": 885,
       "name": "extd-truncated",
       "strict_only": false
@@ -753,7 +753,7 @@
       "description": "An EXTD chunk sets reserved flag bit 0, which must be 0.",
       "expected_failure": "extd.flags",
       "file": "invalid/extd-reserved-flags.lumen",
-      "file_sha256": "649ce2dbe09e9b64a0bf38e0fb547356cef048cd6e5f78da9e58497913692450",
+      "file_sha256": "a896024df26d8cbd648ab4fabf6584b0f6f0cb6277496720ac62309cac845b95",
       "file_size": 893,
       "name": "extd-reserved-flags",
       "strict_only": false
@@ -763,9 +763,762 @@
       "description": "An EXTD ext_type is four non-ASCII bytes, so no reader can name the extension.",
       "expected_failure": "extd.ext_type",
       "file": "invalid/extd-type-nonascii.lumen",
-      "file_sha256": "fd988fbca672e01b06ed09dff932425efbf986a0f5eb9d8459aee8dd505b8e71",
+      "file_sha256": "bf023b52a9c261bd3f56f46449a9de1a8bf1100af56adf0ec8ffe5fbb29af1ed",
       "file_size": 893,
       "name": "extd-type-nonascii",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two PROF chunks, while the profile chunk is a singleton.",
+      "expected_failure": "presence.prof",
+      "file": "invalid/presence-prof-duplicate.lumen",
+      "file_sha256": "4025cf2784e90f8f67c9ecc56e406550a67f408df919a2b01d9139c4c44e5e9a",
+      "file_size": 2133,
+      "name": "presence-prof-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two LHAS chunks, while the hash tree chunk is a singleton.",
+      "expected_failure": "presence.lhas",
+      "file": "invalid/presence-lhas-duplicate.lumen",
+      "file_sha256": "d5973140d940fcd482ca382c72cd347d080c6d40ae5417c33a93e81501fdd69c",
+      "file_size": 1037,
+      "name": "presence-lhas-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two VOXL chunks, while the embedded scene chunk is a singleton.",
+      "expected_failure": "presence.voxl",
+      "file": "invalid/presence-voxl-duplicate.lumen",
+      "file_sha256": "2fa6aca2e22f2414499c948fb89a3daeec329038707b6268a87ed1f28a8a56fe",
+      "file_size": 1221,
+      "name": "presence-voxl-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.tilt_amount_pct is 101, outside the integer percentage range 0..=100.",
+      "expected_failure": "tilt.amount_range",
+      "file": "invalid/tilt-amount-range.lumen",
+      "file_sha256": "54901286b3aaf099465d45171e8c91c0c52114ec9fe637fd6a087141986886fb",
+      "file_size": 989,
+      "name": "tilt-amount-range",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.tilt_down_speed_deg_min is 300.5, not a whole number of degrees per minute.",
+      "expected_failure": "tilt.speed_integer",
+      "file": "invalid/tilt-speed-integer.lumen",
+      "file_sha256": "5f0cdaed9895a12c50cf39670ed94d707fb5b53fd43d667defbcca6a12e1a135",
+      "file_size": 989,
+      "name": "tilt-speed-integer",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META carries active tilt fields while printer.uses_tilting_vat is false.",
+      "expected_failure": "tilt.capability_flag",
+      "file": "invalid/tilt-capability-flag.lumen",
+      "file_sha256": "84cc6436a214233754541d335093b4c12d83c60269ac69dd1022d21fef9e711b",
+      "file_size": 973,
+      "name": "tilt-capability-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "An LROV override activates tilt while META.printer.uses_tilting_vat is false.",
+      "expected_failure": "tilt.capability_flag",
+      "file": "invalid/tilt-lrov-capability.lumen",
+      "file_sha256": "be3fada23e2abcad53e7e0fb326a906d8cf842cde4a89aabddf09691aa0fbb5b",
+      "file_size": 1021,
+      "name": "tilt-lrov-capability",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.printer.uses_tilting_vat is a string rather than a JSON boolean.",
+      "expected_failure": "printer.tilt_flag",
+      "file": "invalid/printer-tilt-flag.lumen",
+      "file_sha256": "e271f1209065ad8911b1272b8b9f5575a96aabd72152c69710667b67aa435c40",
+      "file_size": 869,
+      "name": "printer-tilt-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "PROF.settings carries a non-zero tilt value while PROF.printer.uses_tilting_vat is false.",
+      "expected_failure": "printer.tilt_flag",
+      "file": "invalid/prof-tilt-flag.lumen",
+      "file_sha256": "15754410255a729fc4302a873d4ccef5736fc3f8f0e1c1e208b4fff88ff0d628",
+      "file_size": 1524,
+      "name": "prof-tilt-flag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.smart_kinematics is the integer 1 rather than a JSON boolean.",
+      "expected_failure": "meta.smart_kinematics",
+      "file": "invalid/meta-smart-kinematics.lumen",
+      "file_sha256": "dc2d637e60e40d6c4b844796fe243326976e808599b704dc576277464f4d7739",
+      "file_size": 845,
+      "name": "meta-smart-kinematics",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.simultaneous_tilt_lift is the integer 1 rather than a JSON boolean.",
+      "expected_failure": "meta.simultaneous_tilt_lift",
+      "file": "invalid/meta-simultaneous-tilt-lift.lumen",
+      "file_sha256": "aebfae78485aceffd3144b7b79386d2afcd4988a113ac623d14a341dc6d92df2",
+      "file_size": 853,
+      "name": "meta-simultaneous-tilt-lift",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file performs a vat tilt cycle but carries no critical ORA TILT marker.",
+      "expected_failure": "extd.tilt_presence",
+      "file": "invalid/extd-tilt-missing.lumen",
+      "file_sha256": "3333908e0f06df6da69dc14ce3dd87caee39023bd57d3fd2bee5465861585495",
+      "file_size": 949,
+      "name": "extd-tilt-missing",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries a critical ORA TILT marker although no layer performs a tilt cycle.",
+      "expected_failure": "extd.tilt_presence",
+      "file": "invalid/extd-tilt-extra.lumen",
+      "file_sha256": "938a3feab9cad28976380344f2f724125bffb3ec6f2743270f74801b27cb4159",
+      "file_size": 877,
+      "name": "extd-tilt-extra",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The ORA TILT marker declares ext_version 2 instead of 1.",
+      "expected_failure": "extd.tilt_marker",
+      "file": "invalid/extd-tilt-marker.lumen",
+      "file_sha256": "5738682f1df30f1da0693f10944e656e1b9d02873268227bdb79679eab6e9998",
+      "file_size": 989,
+      "name": "extd-tilt-marker",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two ORA TILT markers, while at most one is allowed.",
+      "expected_failure": "extd.tilt_marker",
+      "file": "invalid/extd-tilt-duplicate.lumen",
+      "file_sha256": "1369e29111e234858fc4c61891a20bffc425a58f1a0f04422d2cd0c0c1fb5b6b",
+      "file_size": 1029,
+      "name": "extd-tilt-duplicate",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The trailer's magic is XXXX rather than LEND.",
+      "expected_failure": "trailer.magic",
+      "file": "invalid/trailer-magic.lumen",
+      "file_sha256": "6f5d9b0ae75f0212d4a9620e4a74b4c6ab9e67410ed9d5f92d1d97b95df35bd4",
+      "file_size": 1095,
+      "name": "trailer-magic",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file header does not begin with the LUMN magic.",
+      "expected_failure": "header.magic",
+      "file": "invalid/header-magic.lumen",
+      "file_sha256": "7bf99586d8ad088b27ab5e7209614b6e28c7f24a3e2ea738bc6436af3bf07b9e",
+      "file_size": 1095,
+      "name": "header-magic",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file header declares container version 2.",
+      "expected_failure": "header.version",
+      "file": "invalid/header-version.lumen",
+      "file_sha256": "edf530977048e0e3113fc503968797fb4f9292f970517c1a8fd40561929ac45f",
+      "file_size": 1095,
+      "name": "header-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The directory offset points at the end of the file.",
+      "expected_failure": "header.dir_offset",
+      "file": "invalid/header-dir-offset.lumen",
+      "file_sha256": "29ffddca69066d5490ebc389dd9d6751e86ca6a32cfd0cca2f22c3fb6d88fd8c",
+      "file_size": 1095,
+      "name": "header-dir-offset",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file header sets reserved flag bit 0.",
+      "expected_failure": "header.flags_reserved",
+      "file": "invalid/header-flags-reserved.lumen",
+      "file_sha256": "121d519cad711ec0683fbda528ccd5ffa136c5316057cbe14359f87cf2c0cba7",
+      "file_size": 1095,
+      "name": "header-flags-reserved",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The header's total uncompressed size is one byte more than the entries sum to.",
+      "expected_failure": "header.total_uncompressed_size",
+      "file": "invalid/header-total-uncompressed-size.lumen",
+      "file_sha256": "26eb0c196a835ecf56faa3b93b659cdee491f8fd008da6f7df16325311ff0bbf",
+      "file_size": 1095,
+      "name": "header-total-uncompressed-size",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The second chunk's descriptor points at offset 32, overlapping the HEAD chunk.",
+      "expected_failure": "dir.overlap",
+      "file": "invalid/dir-overlap.lumen",
+      "file_sha256": "724774d437174f9266ac0b91424f962d59dd43ff623922fd73b9568a326e9982",
+      "file_size": 1095,
+      "name": "dir-overlap",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The last chunk's descriptor places its payload past the end of the file.",
+      "expected_failure": "dir.chunk_extent",
+      "file": "invalid/dir-chunk-extent.lumen",
+      "file_sha256": "a3d52adb570fdae18bc82e733a7c742e9ee1c4fff1728eff1cc91038127b2028",
+      "file_size": 1095,
+      "name": "dir-chunk-extent",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The HEAD chunk is not the first descriptor in the directory.",
+      "expected_failure": "dir.head_first",
+      "file": "invalid/dir-head-first.lumen",
+      "file_sha256": "ac177098354829113c086dd7bff336678c0d05c70e0106eb2dfb212b42dd6921",
+      "file_size": 1095,
+      "name": "dir-head-first",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file carries no HEAD chunk; its first descriptor names HEDX.",
+      "expected_failure": "presence.head",
+      "file": "invalid/presence-head.lumen",
+      "file_sha256": "d6930c25c6dcd28d90a25ce48381f1677d3a31315cd97c014e33e7ced1cd60d7",
+      "file_size": 1095,
+      "name": "presence-head",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file carries no META chunk.",
+      "expected_failure": "presence.meta",
+      "file": "invalid/presence-meta.lumen",
+      "file_sha256": "92d71104ddda1c87dca61d9d18fc937cf284e510780a5651c5a628c5cb73f123",
+      "file_size": 1095,
+      "name": "presence-meta",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "The file carries no LAYR chunk.",
+      "expected_failure": "presence.layr",
+      "file": "invalid/presence-layr.lumen",
+      "file_sha256": "0072849a3abb91ed704d6fd01b101d3348eb36450559b355cf36474faa70455e",
+      "file_size": 1095,
+      "name": "presence-layr",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "HEAD.head_version is 2, which no reader implements.",
+      "expected_failure": "head.version",
+      "file": "invalid/head-version.lumen",
+      "file_sha256": "4a91cbad5bd980ee49bc932d3462a234b2ffddf45b6d1fdde77ba263ab0c412e",
+      "file_size": 1095,
+      "name": "head-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "HEAD declares zero total layers.",
+      "expected_failure": "head.total_layers",
+      "file": "invalid/head-total-layers.lumen",
+      "file_sha256": "0f50687acfdaec68979e2fa66fc44f6841facdfc24d03fc798ca7c17cd02d91e",
+      "file_size": 1095,
+      "name": "head-total-layers",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "HEAD.layer_height_um is zero.",
+      "expected_failure": "head.layer_height",
+      "file": "invalid/head-layer-height.lumen",
+      "file_sha256": "5884d44e8656cb108058c582c22d79a3c98e2e3c10e7266f7079d0c1614b0b94",
+      "file_size": 1095,
+      "name": "head-layer-height",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "HEAD.build_height_um is zero.",
+      "expected_failure": "head.build_dims",
+      "file": "invalid/head-build-dims.lumen",
+      "file_sha256": "85f36e792d6d563a92e0b105814c19ef5b2be2dc9c050a175f77ae8a58b4b0cd",
+      "file_size": 1095,
+      "name": "head-build-dims",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "HEAD.display_width_px is zero.",
+      "expected_failure": "head.display_pixels",
+      "file": "invalid/head-display-pixels.lumen",
+      "file_sha256": "eb8a4c1c3c469b9c8823a9f8afd8f5b608d6c37b23d2fec7dfe4fbfa0baebbd2",
+      "file_size": 1095,
+      "name": "head-display-pixels",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The META payload is not JSON.",
+      "expected_failure": "meta.json",
+      "file": "invalid/meta-json.lumen",
+      "file_sha256": "719fcf67832316bd78246cee7d6b424a325831a5a57f1bd747b29531d04c3146",
+      "file_size": 685,
+      "name": "meta-json",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.meta_version is 2, which no reader implements.",
+      "expected_failure": "meta.version",
+      "file": "invalid/meta-version.lumen",
+      "file_sha256": "07c53d4e82a5f78e2aee978f4dbc215d648f1d63b577a0d4758ebbf483a1485a",
+      "file_size": 837,
+      "name": "meta-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META omits the required normal_exposure_ms field.",
+      "expected_failure": "meta.required_fields",
+      "file": "invalid/meta-required-fields.lumen",
+      "file_sha256": "e1bddb6cf8f5ed0b3e7717b6e758e607c6d7c9196ce6bc28674263d1d7833a3b",
+      "file_size": 829,
+      "name": "meta-required-fields",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.normal_exposure_ms is zero.",
+      "expected_failure": "meta.exposure",
+      "file": "invalid/meta-exposure.lumen",
+      "file_sha256": "bdc10f64f8e2fd241c5ae60d426a4aafb5d67ce8f29683aff0e509cc2967bd62",
+      "file_size": 837,
+      "name": "meta-exposure",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.layer_height_um is zero.",
+      "expected_failure": "meta.layer_height",
+      "file": "invalid/meta-layer-height.lumen",
+      "file_sha256": "de254842c480b2bbfe0337484d86b98a2e5f2abea1f9d2ef16a2553e7164cedf",
+      "file_size": 837,
+      "name": "meta-layer-height",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.materials is an empty array.",
+      "expected_failure": "meta.materials_shape",
+      "file": "invalid/meta-materials-shape.lumen",
+      "file_sha256": "cd1f2df1909363e395e2ae38f690bb67829402c58dd18788397c4cb6f4f0152f",
+      "file_size": 845,
+      "name": "meta-materials-shape",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.cure_curve.dp_um is zero.",
+      "expected_failure": "meta.cure_curve",
+      "file": "invalid/meta-cure-curve.lumen",
+      "file_sha256": "60853ad981e82efba1f4cb9d59d8a348ce9975e4d16a3df636d5ef7ea439da12",
+      "file_size": 877,
+      "name": "meta-cure-curve",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.chamber_temperature_c is 121.0 degrees Celsius, outside 0..=120.",
+      "expected_failure": "meta.temperature_range",
+      "file": "invalid/meta-temperature-range.lumen",
+      "file_sha256": "fb5957ce23c8210fc3f80d54b286d9f434f4a28a35c8049cbc94b1e5b577509b",
+      "file_size": 853,
+      "name": "meta-temperature-range",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "META.vat_heat_soak_wait_ms is 120000.5, not a whole number of milliseconds.",
+      "expected_failure": "meta.time_integer",
+      "file": "invalid/meta-heat-soak-fractional.lumen",
+      "file_sha256": "0aedd1c3cdbdd5832a83a24b9045b0c4ca14a41b964947eee371e05b08f4190e",
+      "file_size": 861,
+      "name": "meta-heat-soak-fractional",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "PROF.settings.wait_time_before_cure_ms is 500.5, not a whole number of milliseconds.",
+      "expected_failure": "prof.settings_time_integer",
+      "file": "invalid/prof-settings-time-integer.lumen",
+      "file_sha256": "f1cd9354d5f8c8878bd3c75183a75274138e5d27291eb5696b03dbbc14ee8daf",
+      "file_size": 1492,
+      "name": "prof-settings-time-integer",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LTBL.table_version is 2, which no reader implements.",
+      "expected_failure": "ltbl.version",
+      "file": "invalid/ltbl-version.lumen",
+      "file_sha256": "ff2a1e71c7fffe9f43b89280ec49151e9ae2506cf430161f9b0cee2f6884f5e9",
+      "file_size": 1095,
+      "name": "ltbl-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LTBL.entry_size is 27, below the 28-byte v1 entry.",
+      "expected_failure": "ltbl.entry_size",
+      "file": "invalid/ltbl-entry-size.lumen",
+      "file_sha256": "14f3b811076249e46f5e63d18b05dc133f422f4be8347452ddc1964eb4537d06",
+      "file_size": 1095,
+      "name": "ltbl-entry-size",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LTBL describes six layers while HEAD declares five.",
+      "expected_failure": "ltbl.layer_count",
+      "file": "invalid/ltbl-layer-count.lumen",
+      "file_sha256": "79a57635aee337bf7bedd6441a50b936be0b805952f141922e94d4dbbd3461ad",
+      "file_size": 1095,
+      "name": "ltbl-layer-count",
+      "strict_only": false
+    },
+    {
+      "base_vector": "dict-multi-block",
+      "description": "ZDIC.zdic_version is 2, which no reader implements.",
+      "expected_failure": "zdic.version",
+      "file": "invalid/zdic-version.lumen",
+      "file_sha256": "b4214617661687a26e3125aa2553348e5e933725474aac14d76498fafe4b7757",
+      "file_size": 14511,
+      "name": "zdic-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": "dict-multi-block",
+      "description": "ZDIC.dict_size is 112641 bytes, above zstd's 112640-byte maximum.",
+      "expected_failure": "zdic.dict_size",
+      "file": "invalid/zdic-dict-size.lumen",
+      "file_sha256": "6042fbed7e9f51b73c5d952a64ffca08d3a62276c4c6f79e9c496018d29fb36d",
+      "file_size": 14511,
+      "name": "zdic-dict-size",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "The file carries two ZDIC chunks.",
+      "expected_failure": "zdic.single",
+      "file": "invalid/zdic-single.lumen",
+      "file_sha256": "786fe0c47d2835a512e1824f2d7c1df5733129c13aa0d6a140596f175e2b3270",
+      "file_size": 5038,
+      "name": "zdic-single",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LHAS declares seven leaves while the payload holds six.",
+      "expected_failure": "lhas.frame",
+      "file": "invalid/lhas-frame.lumen",
+      "file_sha256": "d94aa2e0456ad4db20e9b840682b7f50c01a3cbaf8bb482e8493e32713c4d5ea",
+      "file_size": 1095,
+      "name": "lhas-frame",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LHAS.hash_algorithm is 2 rather than SHA-256 (0x01).",
+      "expected_failure": "lhas.hash_algorithm",
+      "file": "invalid/lhas-hash-algorithm.lumen",
+      "file_sha256": "09cadce3ddeac7014d526db1f19b8a87bd1610014c57c2a52d3254179d38fbe3",
+      "file_size": 1095,
+      "name": "lhas-hash-algorithm",
+      "strict_only": false
+    },
+    {
+      "base_vector": "binary-basic",
+      "description": "LHAS declares five layers while HEAD declares six.",
+      "expected_failure": "lhas.layer_count",
+      "file": "invalid/lhas-layer-count.lumen",
+      "file_sha256": "cc798fc4fb134f28d3741dec282d4dfeb4155b0860105c41ca42d33c4e1b1562",
+      "file_size": 1095,
+      "name": "lhas-layer-count",
+      "strict_only": false
+    },
+    {
+      "base_vector": "encrypted-password",
+      "crypto": {
+        "argon2": {
+          "iterations": 1,
+          "memory_kib": 8,
+          "parallelism": 1,
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
+        },
+        "auth_version": 1,
+        "cipher_id": "A256",
+        "mode": 1,
+        "mode_names": [
+          "password"
+        ],
+        "password_utf8": "lumen-test-vector"
+      },
+      "description": "AUTH.auth_version is 2, which no reader implements.",
+      "expected_failure": "auth.version",
+      "file": "invalid/auth-version.lumen",
+      "file_sha256": "e72c8d5d9dcb9fb0669cb0a5290ab3bfbff5735134fa1a5aa50b74a0b63d9221",
+      "file_size": 8067,
+      "name": "auth-version",
+      "strict_only": false
+    },
+    {
+      "base_vector": "encrypted-password",
+      "crypto": {
+        "argon2": {
+          "iterations": 1,
+          "memory_kib": 8,
+          "parallelism": 1,
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
+        },
+        "auth_version": 1,
+        "cipher_id": "A256",
+        "mode": 1,
+        "mode_names": [
+          "password"
+        ],
+        "password_utf8": "lumen-test-vector"
+      },
+      "description": "AUTH declares a four-gigabyte password section while the chunk carries far less.",
+      "expected_failure": "auth.frame",
+      "file": "invalid/auth-frame.lumen",
+      "file_sha256": "4f9ffd5f5429e429e0e29bb409634115a8bd1de88cee11d6ae671ff8f8cbaaee",
+      "file_size": 8067,
+      "name": "auth-frame",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Layer 0 carries unknown encoding tag 0x04.",
+      "expected_failure": "ree.tag",
+      "file": "invalid/ree-tag.lumen",
+      "file_sha256": "df8a2b96e679dbe6d56397fb4e0f630ecdb7663d97c5c98f3e27dd8f6ed3e8b7",
+      "file_size": 582,
+      "name": "ree-tag",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Layer 0's binary stream ends inside the run_count varint.",
+      "expected_failure": "ree.varint",
+      "file": "invalid/ree-varint.lumen",
+      "file_sha256": "f75267e1873ea677bf94e2af5fc1d9fdef78cff31041589312c09dc5576f2503",
+      "file_size": 584,
+      "name": "ree-varint",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Layer 0's stored stream is a tag byte with no body, so its slice is shorter than the stream it starts.",
+      "expected_failure": "ree.data_size",
+      "file": "invalid/ree-data-size.lumen",
+      "file_sha256": "3325244c6ca3a5bba4e3c664b6d556e790e46bd6d3bccc2e1ffa5c9ee7cb9bf8",
+      "file_size": 582,
+      "name": "ree-data-size",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Binary REE layer 0 carries first_value 0x7F, neither 0x00 nor 0xFF.",
+      "expected_failure": "ree.first_value",
+      "file": "invalid/ree-first-value.lumen",
+      "file_sha256": "ce1a13a28e31029e0dee9c26c2e7f0fb2c2262673407baf07b98b9878402f044",
+      "file_size": 588,
+      "name": "ree-first-value",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Binary REE layer 0 has plane 1 non-empty while plane 0 is empty.",
+      "expected_failure": "ree.planes",
+      "file": "invalid/ree-planes.lumen",
+      "file_sha256": "6abcf7d491a0cbea0b0e5931790e787ecff3a2c546da450fef1449c65c7b56b8",
+      "file_size": 589,
+      "name": "ree-planes",
+      "strict_only": true
+    },
+    {
+      "base_vector": null,
+      "description": "Binary REE layer 0 stores a zero-length run.",
+      "expected_failure": "ree.run_lengths",
+      "file": "invalid/ree-run-lengths.lumen",
+      "file_sha256": "27a16ad704136cdeedde1b3717c09a0d1883803e1b2e65ace17c0dfc1c5ce723",
+      "file_size": 589,
+      "name": "ree-run-lengths",
+      "strict_only": true
+    },
+    {
+      "base_vector": null,
+      "description": "Grayscale REE layer 0 repeats value 0x64 in adjacent runs.",
+      "expected_failure": "ree.grayscale_runs",
+      "file": "invalid/ree-grayscale-runs.lumen",
+      "file_sha256": "4a261fbfcba6417121cc1bd66123321bb3f689d94f9884ac1cafcdb67f063993",
+      "file_size": 590,
+      "name": "ree-grayscale-runs",
+      "strict_only": true
+    },
+    {
+      "base_vector": null,
+      "description": "Grayscale REE layer 0 holds only 0x00/0xFF pixels, where tag 0x00 is required.",
+      "expected_failure": "ree.grayscale_all_binary",
+      "file": "invalid/ree-grayscale-all-binary.lumen",
+      "file_sha256": "503a4ee5de4a83f64a4cdc09ea50f7717aa2cee3a7ef26eabac577aca935b9f1",
+      "file_size": 590,
+      "name": "ree-grayscale-all-binary",
+      "strict_only": true
+    },
+    {
+      "base_vector": null,
+      "description": "Split REE layer 0 carries overlay value 0x10 over an 0xFF core, so it thresholds to the other binary value.",
+      "expected_failure": "ree.split_threshold",
+      "file": "invalid/ree-split-threshold.lumen",
+      "file_sha256": "010ca738bd1b432b8b6e79e0a51005d489bfe34b6f0fd907e06a826dd12f74ac",
+      "file_size": 595,
+      "name": "ree-split-threshold",
+      "strict_only": true
+    },
+    {
+      "base_vector": null,
+      "description": "Split REE layer 0's two overlay positions repeat the same pixel.",
+      "expected_failure": "ree.split_positions",
+      "file": "invalid/ree-split-positions.lumen",
+      "file_sha256": "9e1a9aa2e213b34bca4d4d034b7d32ebf1b100b55dc323328b90aa24bc5a2fbe",
+      "file_size": 597,
+      "name": "ree-split-positions",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Binary REE layer 0's first stored run ends 3073 pixels into a 3072-pixel layer.",
+      "expected_failure": "ree.end_positions",
+      "file": "invalid/ree-end-positions.lumen",
+      "file_sha256": "7842124ad924c40df30d6f723fb4c38b224bf248e9e9ff972f83642bdbac9522",
+      "file_size": 590,
+      "name": "ree-end-positions",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Layer 0's binary stream is followed by one unreferenced byte inside its stored slice.",
+      "expected_failure": "ree.no_trailing_bytes",
+      "file": "invalid/ree-no-trailing-bytes.lumen",
+      "file_sha256": "273edaf1e92d24fba22f654f7daabd0afa966ec6f6d248079ea4c751db045289",
+      "file_size": 589,
+      "name": "ree-no-trailing-bytes",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "description": "Layer 0's two sector masks expose overlapping pixels 50..100.",
+      "expected_failure": "sector.partition",
+      "file": "invalid/sector-partition.lumen",
+      "file_sha256": "3f53860fca44eb743b537b2dfd455ad3e82956e865e9658ae7aed8018dc65736",
+      "file_size": 830,
+      "name": "sector-partition",
+      "strict_only": true
+    },
+    {
+      "base_vector": "encrypted-password",
+      "crypto": {
+        "argon2": {
+          "iterations": 1,
+          "memory_kib": 8,
+          "parallelism": 1,
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
+        },
+        "auth_version": 1,
+        "cipher_id": "A256",
+        "mode": 1,
+        "mode_names": [
+          "password"
+        ],
+        "password_utf8": "lumen-test-vector"
+      },
+      "description": "The password section's wrapped session key is altered by one bit, so AES-256-KW unwrap fails under the correct password.",
+      "expected_failure": "crypt.key_unwrap",
+      "file": "invalid/crypt-key-unwrap.lumen",
+      "file_sha256": "8dbb168f61cb7816dc5855fe9ad55f6257a77b04d79ef99c4e2620f7ae937583",
+      "file_size": 8067,
+      "name": "crypt-key-unwrap",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "crypto": {
+        "auth_version": 1,
+        "cipher_id": "C20P",
+        "local_recipient_private_key": "28b7847f2f868f0645f7e605aa96e7aebf11198deedd3ff83cd7ea4350262ce7",
+        "mode": 2,
+        "mode_names": [
+          "machine-binding"
+        ]
+      },
+      "description": "The machine section carries only a foreign recipient entry, so this machine's key matches no entry.",
+      "expected_failure": "crypt.no_key",
+      "file": "invalid/crypt-no-key.lumen",
+      "file_sha256": "317d6dabaab09ae12131bbd84ea7cdd1f014c8b2b725532d8bd9f9e2126bce4a",
+      "file_size": 1081,
+      "name": "crypt-no-key",
+      "strict_only": false
+    },
+    {
+      "base_vector": null,
+      "crypto": {
+        "auth_version": 1,
+        "cipher_id": "C20P",
+        "local_recipient_private_key": "d9cf88a90235e92a7421fdcff1186995172baaa98a54febd59480547abf0e38a",
+        "mode": 2,
+        "mode_names": [
+          "machine-binding"
+        ]
+      },
+      "description": "The only entry matching this machine's fingerprint uses a low-order ephemeral key, so every matching exchange yields the all-zero shared secret.",
+      "expected_failure": "crypt.low_order_point",
+      "file": "invalid/crypt-low-order-point.lumen",
+      "file_sha256": "a08c600d76345ee3edce72a7d3f4fb7fe88e7501e1c1a31bf62e32ca23d26985",
+      "file_size": 1081,
+      "name": "crypt-low-order-point",
       "strict_only": false
     },
     {
@@ -773,7 +1526,7 @@
       "description": "META's descriptor sets the encrypted bit while the file header does not, so the file carries no AUTH chunk and no key could open it.",
       "expected_failure": "crypt.chunk_flags",
       "file": "invalid/sealed-without-auth.lumen",
-      "file_sha256": "57f3269480a190812e2eb317d3714807577130cce7554ce2c15b8a2a3d33ca9f",
+      "file_sha256": "e5b1baa8b7eea84dd7fa441ef8543cb21a5329718efb708791de95e9bb700b24",
       "file_size": 1095,
       "name": "sealed-without-auth",
       "strict_only": false
@@ -800,7 +1553,7 @@
         "no-dictionary"
       ],
       "file": "valid/binary-basic.lumen",
-      "file_sha256": "81fe597751140da22be5fc54a91611acbddc03b35c070c0d004fc72b04934857",
+      "file_sha256": "0195ed8483d555a49ca134ee0bf09cf3f96de541506d65b6757f0fa5b19c4cfa",
       "file_size": 1095,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -991,6 +1744,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 333,
           "wait_time_before_cure_ms": 1200
@@ -1009,6 +1765,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 333,
           "wait_time_before_cure_ms": 1200
@@ -1027,6 +1786,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 167,
           "wait_time_before_cure_ms": 600
@@ -1045,6 +1807,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1063,6 +1828,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1070,7 +1838,7 @@
       ],
       "total_layers": 6,
       "total_uncompressed_size": 1098,
-      "trailer_crc32c": "0x461BE480"
+      "trailer_crc32c": "0x8BD9C45D"
     },
     {
       "chunk_count": 6,
@@ -1092,7 +1860,7 @@
         "no-dictionary"
       ],
       "file": "valid/ree-degenerate-arrays.lumen",
-      "file_sha256": "80dcc3cf83cbcf49086ccfcfa1dfa4e6a1d54fbb7c13e5e0864d4d696d5c6ff6",
+      "file_sha256": "20832c59b2ed0b062700f06d5c620c5e74568fdac4673805d5fa1c1570ddc0c2",
       "file_size": 870,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -1229,6 +1997,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1247,6 +2018,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1265,6 +2039,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1283,6 +2060,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1290,7 +2070,7 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 765,
-      "trailer_crc32c": "0xB1C7FD7E"
+      "trailer_crc32c": "0x34F04094"
     },
     {
       "chunk_count": 6,
@@ -1314,7 +2094,7 @@
         "no-dictionary"
       ],
       "file": "valid/attached-ree.lumen",
-      "file_sha256": "8f0e12868b384907703920a650c606312125964361ab497245f4275d7841edf8",
+      "file_sha256": "20bc07de4f0a98d607bd8e32e008c5dc6a8c07dea5b4db81fe78491aa85ff6d5",
       "file_size": 1102,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -1493,6 +2273,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1511,6 +2294,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1529,6 +2315,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1547,6 +2336,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1565,6 +2357,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1572,7 +2367,7 @@
       ],
       "total_layers": 6,
       "total_uncompressed_size": 1000,
-      "trailer_crc32c": "0x913BB390"
+      "trailer_crc32c": "0x04774CA0"
     },
     {
       "chunk_count": 5,
@@ -1593,7 +2388,7 @@
         "no-dictionary"
       ],
       "file": "valid/attached-degenerate.lumen",
-      "file_sha256": "0622c093d1f9d45e64b437f3659ed6d94ce3ab96bde9fc97edec660538d9b52f",
+      "file_sha256": "35303bbb16a28e25f135dabf7324db7dd7e47612f0d51abf7c4d67510f5d0405",
       "file_size": 735,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -1697,6 +2492,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1715,6 +2513,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1733,6 +2534,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -1740,7 +2544,7 @@
       ],
       "total_layers": 3,
       "total_uncompressed_size": 663,
-      "trailer_crc32c": "0x1C2D23D1"
+      "trailer_crc32c": "0x887AE10F"
     },
     {
       "chunk_count": 9,
@@ -1761,7 +2565,7 @@
         "split-ree"
       ],
       "file": "valid/dict-multi-block.lumen",
-      "file_sha256": "462afd37ebc3990be345831963e8adbaf22a1574b667db3dfcbf38eabb71e5f2",
+      "file_sha256": "9479364e80190029feb86229394b95212a0700f3fdf407d07f61034134c41bfd",
       "file_size": 14511,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -3182,6 +3986,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3200,6 +4007,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3218,6 +4028,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3236,6 +4049,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3254,6 +4070,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3261,7 +4080,7 @@
       ],
       "total_layers": 64,
       "total_uncompressed_size": 14299,
-      "trailer_crc32c": "0x65DF11C1"
+      "trailer_crc32c": "0x3F7D09DC"
     },
     {
       "chunk_count": 10,
@@ -3288,7 +4107,7 @@
         "sector-scoped-override"
       ],
       "file": "valid/multi-sector.lumen",
-      "file_sha256": "29f69c47409bb93014933209e46f4b576bd2715de688ff13851faf6a656f2354",
+      "file_sha256": "140dcafc5ceb8b2992a23620500f2bb55c7d9e003478a6cff60ea92a84b884a8",
       "file_size": 1319,
       "header_flags": 2,
       "layer_height_um": 50,
@@ -3471,6 +4290,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3489,6 +4311,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3507,6 +4332,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3525,6 +4353,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3543,6 +4374,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3561,6 +4395,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3579,6 +4416,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3597,6 +4437,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -3604,7 +4447,7 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 1268,
-      "trailer_crc32c": "0xFC5FF694"
+      "trailer_crc32c": "0x1F1E7132"
     },
     {
       "chunk_count": 8,
@@ -3625,7 +4468,7 @@
         "binary-ree"
       ],
       "file": "valid/sector-blend-ranges.lumen",
-      "file_sha256": "5d04d48b66e635fa63e4e96d91f22af54c6e6f4d122ee0581fa66b36d1c9fabd",
+      "file_sha256": "4cc1bec9c88de51238254c85b4423edba3cfb9f9d65d249b0632061db27c0aa1",
       "file_size": 1820,
       "header_flags": 2,
       "layer_height_um": 50,
@@ -4022,6 +4865,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4040,6 +4886,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4058,6 +4907,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4076,6 +4928,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4094,6 +4949,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4112,6 +4970,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4130,6 +4991,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4148,6 +5012,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4166,6 +5033,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4184,6 +5054,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4202,6 +5075,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4209,7 +5085,7 @@
       ],
       "total_layers": 10,
       "total_uncompressed_size": 1879,
-      "trailer_crc32c": "0x88E56AF3"
+      "trailer_crc32c": "0xC4A5B6DD"
     },
     {
       "chunk_count": 8,
@@ -4218,7 +5094,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "a701715f1ac1aa6bc62260958b6ebb27"
+          "salt": "872f6ac1bed6440432c0cc1251d33505"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -4247,7 +5123,7 @@
         "multi-chunk"
       ],
       "file": "valid/encrypted-password.lumen",
-      "file_sha256": "28c9173c3c82d64c213a3885206cefbe8e0e3311b19da7420f31f50c55449e76",
+      "file_sha256": "8f3c5dcebfc68c65d4fdc0edbb7901d2f781089b2eb1a397e2c716199c5087f9",
       "file_size": 8067,
       "header_flags": 8,
       "layer_height_um": 50,
@@ -4972,6 +5848,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -4990,6 +5869,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5008,6 +5890,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5026,6 +5911,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5044,6 +5932,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5051,7 +5942,7 @@
       ],
       "total_layers": 32,
       "total_uncompressed_size": 7847,
-      "trailer_crc32c": "0x655D1A50"
+      "trailer_crc32c": "0x25BFB08C"
     },
     {
       "chunk_count": 6,
@@ -5059,7 +5950,7 @@
         "auth_version": 1,
         "cipher_id": "C20P",
         "local_recipient_index": 2,
-        "local_recipient_private_key": "d20d982749d845c996c8b13df2373483a5823693e5ebced68572bdaad250846a",
+        "local_recipient_private_key": "3057f0258764da2ddf3e8ffd7c36e1d1872296bac1d8c9fa852a6cc8618e38e7",
         "mode": 2,
         "mode_names": [
           "machine-binding"
@@ -5084,7 +5975,7 @@
         "low-order-point"
       ],
       "file": "valid/encrypted-machine.lumen",
-      "file_sha256": "7b987391175ee88b0652c14faa8e3b8add660364006c7ae3c0b0585c77d32dda",
+      "file_sha256": "45322c0a9b7ac180d9ef592ab7b60f4c4cee72fb35dfa9a5bd75235fa3705ab1",
       "file_size": 1227,
       "header_flags": 8,
       "layer_height_um": 50,
@@ -5209,6 +6100,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5227,6 +6121,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5245,6 +6142,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5263,6 +6163,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5270,7 +6173,7 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 1099,
-      "trailer_crc32c": "0x6CE13166"
+      "trailer_crc32c": "0x3F55180C"
     },
     {
       "chunk_count": 11,
@@ -5279,12 +6182,12 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "9bc3e520155584017c18dc9ba2f20512"
+          "salt": "61a605fe728c6504d30bdf26e79e60e9"
         },
         "auth_version": 1,
         "cipher_id": "A256",
         "local_recipient_index": 0,
-        "local_recipient_private_key": "fbd5c628be1e8feb513b2400f64e6e51a2ed1b4cd76080559f2cef60b7490a0b",
+        "local_recipient_private_key": "969025a328504d1669b4e0289bd765ef421c484be01e35e6419cb1b8bb29a95c",
         "mode": 3,
         "mode_names": [
           "password",
@@ -5310,7 +6213,7 @@
         "aes-256-gcm"
       ],
       "file": "valid/encrypted-both.lumen",
-      "file_sha256": "509b81eed110e1946bcc5dcd68ffde6afdd3ab3e98fc7dc902f1534f54245d81",
+      "file_sha256": "b2c4b19d81ae1ba162e4f83da4d1e7999f274b8b53b716a6b437c7ee09603206",
       "file_size": 1841,
       "header_flags": 10,
       "layer_height_um": 50,
@@ -5559,6 +6462,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5577,6 +6483,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5595,6 +6504,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5613,6 +6525,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5631,6 +6546,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5649,6 +6567,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5667,6 +6588,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5685,6 +6609,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5703,6 +6630,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5721,6 +6651,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 1,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5728,19 +6661,19 @@
       ],
       "total_layers": 6,
       "total_uncompressed_size": 1737,
-      "trailer_crc32c": "0xB8B1171D"
+      "trailer_crc32c": "0x5A885921"
     },
     {
       "chunk_count": 8,
       "chunk_payload_sha256": {
-        "PROF": "bc4c67f7d2752c834ea87d26b56227583fd8279bb4a31ca6687dea86176757b1"
+        "PROF": "0bab58099dc00374f8f72d484c5d4411a3f429aa35864e1e12b406306f89b9e0"
       },
       "crypto": {
         "argon2": {
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "52e0225b1da749e05990e4f93faaecca"
+          "salt": "0b81465bc58d423d8b3cb13db0abbdbc"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -5756,7 +6689,7 @@
         "dict_size": 0,
         "present": false
       },
-      "dir_offset": 1448,
+      "dir_offset": 1520,
       "display_height_px": 48,
       "display_width_px": 64,
       "features": [
@@ -5770,8 +6703,8 @@
         "aes-256-gcm"
       ],
       "file": "valid/print-profile.lumen",
-      "file_sha256": "a86582ba4d76641b31bb6b1867076f17115c7e4559d200b1b9e01459bdfaa416",
-      "file_size": 1712,
+      "file_sha256": "c03f301a7d829228151535d246f403ed529316b44b0a3ab947a34601ea9254d3",
+      "file_size": 1784,
       "header_flags": 8,
       "layer_height_um": 50,
       "layers": [
@@ -5907,6 +6840,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5925,6 +6861,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5943,6 +6882,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -5961,14 +6903,17 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
         }
       ],
       "total_layers": 4,
-      "total_uncompressed_size": 2370,
-      "trailer_crc32c": "0x05F74EFA"
+      "total_uncompressed_size": 2595,
+      "trailer_crc32c": "0xA802D139"
     },
     {
       "chunk_count": 10,
@@ -5996,7 +6941,7 @@
         "sector-scoped-override"
       ],
       "file": "valid/layer-overrides.lumen",
-      "file_sha256": "915d58cda2a46f661bd1d41286e8ee3e402a75da1ea22bd42b4d708f3af2dd31",
+      "file_sha256": "482208442fd9c0c1db0609dc3a7f951adb22623c346c1a27254d9f0731ada489",
       "file_size": 1619,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -6259,6 +7204,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6277,6 +7225,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6295,6 +7246,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6313,6 +7267,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6331,6 +7288,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 900,
           "wait_time_before_cure_ms": 500
@@ -6349,6 +7309,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6367,6 +7330,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6385,6 +7351,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6403,6 +7372,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 1000,
           "wait_time_before_cure_ms": 0
@@ -6421,6 +7393,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6428,7 +7403,7 @@
       ],
       "total_layers": 10,
       "total_uncompressed_size": 1360,
-      "trailer_crc32c": "0x5F575EDA"
+      "trailer_crc32c": "0x5344C5EB"
     },
     {
       "chunk_count": 8,
@@ -6454,7 +7429,7 @@
         "unshared-chunk"
       ],
       "file": "valid/lrov-per-pair.lumen",
-      "file_sha256": "47e6752bc74613f768da7915ffca9549c6c5acf595a594281f1486bd25987a0c",
+      "file_sha256": "e7dca76d7169f30f39391cf087a2098f8a4f612e1da050bd64d0fdc34ce5ff9b",
       "file_size": 1171,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -6600,6 +7575,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6618,6 +7596,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6636,6 +7617,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6654,6 +7638,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 500
@@ -6672,6 +7659,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6679,7 +7669,7 @@
       ],
       "total_layers": 5,
       "total_uncompressed_size": 964,
-      "trailer_crc32c": "0x9AA00C03"
+      "trailer_crc32c": "0x381731F2"
     },
     {
       "chunk_count": 9,
@@ -6694,7 +7684,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "c6165b66c38379dda9e719652c8057aa"
+          "salt": "0b8cea82b746ea8169b1a29c7d973ae8"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -6723,7 +7713,7 @@
         "aes-256-gcm"
       ],
       "file": "valid/previews.lumen",
-      "file_sha256": "aa686d53fa10f28e5533ba410b819d3a74d30810e0780007de84a8111df81210",
+      "file_sha256": "2f4cdb034274ab7a45c803fedf4140ec3b268272b6fc281cb202a1a2bda19d3d",
       "file_size": 2033,
       "header_flags": 8,
       "layer_height_um": 50,
@@ -6860,6 +7850,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6878,6 +7871,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6896,6 +7892,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6914,6 +7913,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -6921,7 +7923,7 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 1764,
-      "trailer_crc32c": "0xD52961E0"
+      "trailer_crc32c": "0x713EEE68"
     },
     {
       "chunk_count": 8,
@@ -6933,7 +7935,7 @@
           "iterations": 1,
           "memory_kib": 8,
           "parallelism": 1,
-          "salt": "36bb23f575e8567d45b07d78456a1473"
+          "salt": "dcf34260df0ec0eca718126996cadec6"
         },
         "auth_version": 1,
         "cipher_id": "A256",
@@ -6961,7 +7963,7 @@
         "aes-256-gcm"
       ],
       "file": "valid/embedded-scene.lumen",
-      "file_sha256": "db3f1dc308a04c4c4d9f5b7ca74d4341c6c37aa232ea087373fc6c0177641214",
+      "file_sha256": "b37ecf5fbac4decbd859a17ca5c6fd90d71f062e62fb96e2d0955036deefc85e",
       "file_size": 1265,
       "header_flags": 8,
       "layer_height_um": 50,
@@ -7098,6 +8100,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7116,6 +8121,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7134,6 +8142,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7152,6 +8163,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7159,7 +8173,7 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 1104,
-      "trailer_crc32c": "0x3370965B"
+      "trailer_crc32c": "0xD1636E79"
     },
     {
       "chunk_count": 8,
@@ -7186,7 +8200,7 @@
         "skippable-extension"
       ],
       "file": "valid/extensions.lumen",
-      "file_sha256": "e5a8fc682043056872f564478dc4900ac67e7cb1f68eb42f7c1a2bccb08b6550",
+      "file_sha256": "b3e66c082155e98b050f94465f4f447e011a160539e1022873018584b7dbcf7d",
       "file_size": 989,
       "header_flags": 0,
       "layer_height_um": 50,
@@ -7323,6 +8337,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7341,6 +8358,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7359,6 +8379,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7377,6 +8400,9 @@
           "retract_slow_distance_um": 0,
           "retract_slow_speed_um_min": 0,
           "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 0,
+          "tilt_up_speed_deg_min": 0,
           "wait_time_after_cure_ms": 0,
           "wait_time_after_lift_ms": 0,
           "wait_time_before_cure_ms": 0
@@ -7384,7 +8410,447 @@
       ],
       "total_layers": 4,
       "total_uncompressed_size": 796,
-      "trailer_crc32c": "0xFD313050"
+      "trailer_crc32c": "0x0E952564"
+    },
+    {
+      "chunk_count": 8,
+      "chunk_payload_sha256": {
+        "EXTD": [
+          "32de9022bf12437a1d0e67f1cc13ad32984355b1bf1dbb754a2610ec54e7cb29"
+        ],
+        "LROV": [
+          "783e1e8bbcc448b825a1eb4adaa3807bf966ad2e7674bb96e6a8657ccbabdfc6"
+        ]
+      },
+      "description": "Six layers over one sector with an active tilting-vat cycle: META carries independent down/up tilt speeds and travel percentage, simultaneous_tilt_lift, chamber and vat temperatures with heat-soak waits before layer 0, bottom tilt values that blend through the transition layer, smart_kinematics true, printer.uses_tilting_vat true, one LROV override changing tilt on layer 2, and the required clear critical TILT EXTD marker.",
+      "dict": {
+        "dict_id": 0,
+        "dict_size": 0,
+        "present": false
+      },
+      "dir_offset": 1027,
+      "display_height_px": 48,
+      "display_width_px": 64,
+      "features": [
+        "tilting-vat",
+        "tilt-cycle",
+        "tilt-marker",
+        "smart-kinematics",
+        "simultaneous-tilt-lift",
+        "heat-soak",
+        "bottom-transition-blend",
+        "lrov-tilt-override",
+        "binary-ree"
+      ],
+      "file": "valid/tilting-vat.lumen",
+      "file_sha256": "42642d8ced3ba0dbf9cdccc7e39950720f1d63b9a146934bd87e7558ae5dcf41",
+      "file_size": 1291,
+      "header_flags": 0,
+      "layer_height_um": 50,
+      "layers": [
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 0,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 1,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 2,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 3,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 4,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "a921fb8ebc1da8ab0c2a16e9c198309e79061b877fe9062194dc223a3a490cc2",
+          "empty": false,
+          "index": 5,
+          "lhas_leaf": "707eb5c9715d5a4ec209775a866f90726f4954dd987b97fc341c57819301ac78",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        }
+      ],
+      "layers_per_chunk": 3,
+      "layr_chunks": [
+        {
+          "content_size": 24,
+          "dict_id": 0,
+          "first_layer": 0,
+          "frame_size": 23,
+          "index": 6,
+          "layer_count": 3,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 27,
+          "version": 1
+        },
+        {
+          "content_size": 24,
+          "dict_id": 0,
+          "first_layer": 3,
+          "frame_size": 23,
+          "index": 7,
+          "layer_count": 3,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 27,
+          "version": 1
+        }
+      ],
+      "ltbl": [
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 0,
+          "first_layr": 6,
+          "first_lrov": 0,
+          "layer": 0,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 1,
+          "first_layr": 6,
+          "first_lrov": 0,
+          "layer": 1,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 16,
+          "data_size": 8,
+          "entry_index": 2,
+          "first_layr": 6,
+          "first_lrov": 2,
+          "layer": 2,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 3,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 3,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 4,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 4,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 16,
+          "data_size": 8,
+          "entry_index": 5,
+          "first_layr": 7,
+          "first_lrov": 0,
+          "layer": 5,
+          "sector_id": 0
+        }
+      ],
+      "merkle_root": "f29a83e97b0b569fbb2dd0673cd3e9ce282e4ce274bfc226f16a9480a106bae9",
+      "multi_sector": false,
+      "name": "tilting-vat",
+      "resolved_timing": [
+        {
+          "exposure_ms": 30000,
+          "layer": 0,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 150,
+          "tilt_up_speed_deg_min": 300,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 30000,
+          "layer": 1,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 150,
+          "tilt_up_speed_deg_min": 300,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 16250,
+          "layer": 2,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 50,
+          "tilt_down_speed_deg_min": 200,
+          "tilt_up_speed_deg_min": 400,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 2500,
+          "layer": 3,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 100,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 2500,
+          "layer": 5,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 100,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        }
+      ],
+      "total_layers": 6,
+      "total_uncompressed_size": 1438,
+      "trailer_crc32c": "0xF65E0DCB"
+    },
+    {
+      "chunk_count": 5,
+      "description": "Two layers on a declared tilting-vat printer with non-zero tilt speeds but zero travel: no tilt cycle is performed and no TILT marker is present.",
+      "dict": {
+        "dict_id": 0,
+        "dict_size": 0,
+        "present": false
+      },
+      "dir_offset": 541,
+      "display_height_px": 48,
+      "display_width_px": 64,
+      "features": [
+        "tilting-vat",
+        "no-tilt-cycle",
+        "no-tilt-marker",
+        "binary-ree"
+      ],
+      "file": "valid/tilting-vat-idle.lumen",
+      "file_sha256": "448a525c50c1b301587d413ea0e65e094f81b824cd9c47e25cd3fdf07c5c6f69",
+      "file_size": 709,
+      "header_flags": 0,
+      "layer_height_um": 50,
+      "layers": [
+        {
+          "decompressed_sha256": "f817f7794198bcd74702f2d999019d2512eaa66b365e4eca3e631bc19473384d",
+          "empty": false,
+          "index": 0,
+          "lhas_leaf": "2eb3fbb4aed3dc4a1d1412c263b3994c400178ad86d37cabb66009c79e878ad9",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        },
+        {
+          "decompressed_sha256": "f817f7794198bcd74702f2d999019d2512eaa66b365e4eca3e631bc19473384d",
+          "empty": false,
+          "index": 1,
+          "lhas_leaf": "2eb3fbb4aed3dc4a1d1412c263b3994c400178ad86d37cabb66009c79e878ad9",
+          "sector_count": 1,
+          "sector_tags": [
+            0
+          ],
+          "tag": 0
+        }
+      ],
+      "layers_per_chunk": 2,
+      "layr_chunks": [
+        {
+          "content_size": 16,
+          "dict_id": 0,
+          "first_layer": 0,
+          "frame_size": 25,
+          "index": 4,
+          "layer_count": 2,
+          "sealed": false,
+          "sector_id": 0,
+          "stored_len": 29,
+          "version": 1
+        }
+      ],
+      "ltbl": [
+        {
+          "additional_sector_count": 0,
+          "data_offset": 0,
+          "data_size": 8,
+          "entry_index": 0,
+          "first_layr": 4,
+          "first_lrov": 0,
+          "layer": 0,
+          "sector_id": 0
+        },
+        {
+          "additional_sector_count": 0,
+          "data_offset": 8,
+          "data_size": 8,
+          "entry_index": 1,
+          "first_layr": 4,
+          "first_lrov": 0,
+          "layer": 1,
+          "sector_id": 0
+        }
+      ],
+      "merkle_root": "e781a8cf12fe7eb1eea3e1b5e2f391819d1b304708b5f49a29d5ba893364920a",
+      "multi_sector": false,
+      "name": "tilting-vat-idle",
+      "resolved_timing": [
+        {
+          "exposure_ms": 30000,
+          "layer": 0,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        },
+        {
+          "exposure_ms": 30000,
+          "layer": 1,
+          "layer_height_um": 50,
+          "lift_fast_distance_um": 0,
+          "lift_fast_speed_um_min": 0,
+          "lift_slow_distance_um": 5000,
+          "lift_slow_speed_um_min": 65000,
+          "light_pwm": 255,
+          "retract_fast_distance_um": 5000,
+          "retract_fast_speed_um_min": 150000,
+          "retract_slow_distance_um": 0,
+          "retract_slow_speed_um_min": 0,
+          "sector": 0,
+          "tilt_amount_pct": 0,
+          "tilt_down_speed_deg_min": 300,
+          "tilt_up_speed_deg_min": 600,
+          "wait_time_after_cure_ms": 0,
+          "wait_time_after_lift_ms": 0,
+          "wait_time_before_cure_ms": 0
+        }
+      ],
+      "total_layers": 2,
+      "total_uncompressed_size": 724,
+      "trailer_crc32c": "0xD0B04FEA"
     }
   ]
 }

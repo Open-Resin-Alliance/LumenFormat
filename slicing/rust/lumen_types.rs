@@ -48,3 +48,17 @@ pub const DEFAULT_TAG_PROBE: bool = true;
 
 /// `HEAD.encoder_name`, which the specification leaves to the writer.
 pub const ENCODER_NAME: &str = "DragonFruit";
+
+/// `lumen.usesTiltingVat`: whether the printer's peel mechanism tilts the vat.
+///
+/// Read by its exact path because it is a capability flag rather than a timing
+/// field; `lumen_metadata` also raises it when a profile asks for any tilt.
+pub const USES_TILTING_VAT_PATH: &str = "lumen.usesTiltingVat";
+
+/// `lumen.smartKinematics`: the format-wide opt-in for sensor-adaptive waits
+/// and separation moves.
+pub const SMART_KINEMATICS_PATH: &str = "lumen.smartKinematics";
+
+/// `lumen.simultaneousTiltLift`: whether vat tilt and platform lift/retract
+/// run concurrently.
+pub const SIMULTANEOUS_TILT_LIFT_PATH: &str = "lumen.simultaneousTiltLift";
